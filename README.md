@@ -2,6 +2,11 @@
 
 A modern, real-time AI conversation application using Google's Gemini Live API with beautiful themes and advanced features.
 
+## 📱 Screenshot
+
+![Gemini Live Chat Interface](view.png)
+*Real-time AI conversation with voice controls and live transcription*
+
 ## ✨ Features
 
 - **Real-time Audio Conversation** - Natural voice chat with AI

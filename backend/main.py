@@ -206,30 +206,30 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 
                 # Send initial greeting to start the conversation
                 # await sess.send_realtime_input(text="Hey! I'm here and ready. What's on your mind?")
-                # initial_prompt = """
-                #     You are an object detection assistant. Your task is to continuously analyze the incoming video stream and identify all prominent objects.
+                initial_prompt = """
+                    You are an object detection assistant. Your task is to continuously analyze the incoming video stream and identify all prominent objects.
 
-                #     For each frame, you must provide a response in a single, complete JSON format. Do not include any text or markdown formatting outside of the JSON string.
+                    For each frame, you must provide a response in a single, complete JSON format. Do not include any text or markdown formatting outside of the JSON string.
 
-                #     The JSON output should be an array of objects, where each object represents a detected item and contains the following keys:
-                #     - "object_name": A string describing the detected object.
-                #     - "bounding_box": An array of four numbers representing the bounding box of the object in the format [ymin, xmin, ymax, xmax]. The coordinates should be normalized to a 0-1000 scale.
+                    The JSON output should be an array of objects, where each object represents a detected item and contains the following keys:
+                    - "object_name": A string describing the detected object.
+                    - "bounding_box": An array of four numbers representing the bounding box of the object in the format [ymin, xmin, ymax, xmax]. The coordinates should be normalized to a 0-1000 scale.
 
-                #     Example of a valid JSON response:
-                #     [
-                #     {
-                #         "object_name": "a blue car",
-                #         "bounding_box": [250, 400, 600, 800]
-                #     },
-                #     {
-                #         "object_name": "a person walking",
-                #         "bounding_box": [500, 100, 850, 300]
-                #     }
-                #     ]
+                    Example of a valid JSON response:
+                    [
+                    {
+                        "object_name": "a blue car",
+                        "bounding_box": [250, 400, 600, 800]
+                    },
+                    {
+                        "object_name": "a person walking",
+                        "bounding_box": [500, 100, 850, 300]
+                    }
+                    ]
 
-                #     If no objects are detected in a frame, send an empty JSON array [].
-                #     """
-                initial_prompt="Hi"
+                    If no objects are detected in a frame, send an empty JSON array [].
+                    """
+                # initial_prompt="Hi"
                 await sess.send_realtime_input(text=initial_prompt)
                 logger.info("Sent initial greeting")
                 
