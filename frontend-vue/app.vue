@@ -126,6 +126,7 @@
       @connect-scanner="connectScanner"
       @disconnect-scanner="disconnect"
       @update:model="selectedModel = $event"
+      @update:detection-interval="updateDetectionInterval"
       class="h-[calc(100vh-80px)]"
     />
     
@@ -275,7 +276,6 @@ const detectedProducts = ref([])
 const lastJsonResponse = ref('')
 const detectionLogs = ref([])
 const isWaitingForResponse = ref(false)
-const pendingVideoFrame = ref(null)
 
 // Model switching state
 const modelSwitchNotification = ref(null)
@@ -349,11 +349,17 @@ const connectScanner = () => {
     console.log('Already connected, reconnecting...')
     disconnect()
     setTimeout(() => {
-      connect()
+      connect().then(() => {
+        // Start live detection after connection
+        startLiveDetection(2000) // Every 2 seconds for smooth but efficient detection
+      })
     }, 1000)
   } else {
     console.log('Not connected, connecting...')
-    connect()
+    connect().then(() => {
+      // Start live detection after connection
+      startLiveDetection(2000) // Every 2 seconds for smooth but efficient detection
+    })
   }
 }
 
@@ -536,18 +542,9 @@ const handleMessage = (data) => {
         inputTranscription.value = ''
       }
       
-      // In scanner mode, allow next detection request
+      // In scanner mode, mark as ready for next detection
       if (currentView.value === 'scanner') {
         isWaitingForResponse.value = false
-        
-        // If there's a pending frame, send next detection request
-        if (pendingVideoFrame.value) {
-          setTimeout(() => {
-            if (!isWaitingForResponse.value && pendingVideoFrame.value) {
-              sendDetectionRequest(pendingVideoFrame.value)
-            }
-          }, 100) // Small delay to avoid rapid fire
-        }
       }
       break
       
@@ -567,8 +564,40 @@ const handleMessage = (data) => {
         // Try to parse the accumulated JSON response
         if (lastJsonResponse.value) {
           try {
-            const jsonStr = lastJsonResponse.value.trim()
-            if (jsonStr.startsWith('[') && jsonStr.endsWith(']')) {
+            // Robust JSON extraction function
+            const extractJSON = (text) => {
+              let cleaned = text.trim()
+              
+              // Remove any markdown code blocks (```json, ```, etc.)
+              cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '')
+              
+              // Remove common prefixes LLMs might add
+              cleaned = cleaned.replace(/^(?:here's the json|json response|response):\s*/i, '')
+              cleaned = cleaned.replace(/^(?:result|output|answer):\s*/i, '')
+              
+              // Find JSON array - look for [ ... ] pattern
+              const jsonMatch = cleaned.match(/\[[\s\S]*\]/)
+              if (jsonMatch) {
+                return jsonMatch[0].trim()
+              }
+              
+              // If no array found, try the whole cleaned string
+              if (cleaned.startsWith('[') && cleaned.endsWith(']')) {
+                return cleaned
+              }
+              
+              // Last resort: look for anything that looks like JSON between any characters
+              const relaxedMatch = cleaned.match(/(\[[\s\S]*?\])/g)
+              if (relaxedMatch && relaxedMatch.length > 0) {
+                return relaxedMatch[relaxedMatch.length - 1] // Take the last/most complete one
+              }
+              
+              return null
+            }
+            
+            const jsonStr = extractJSON(lastJsonResponse.value)
+            
+            if (jsonStr) {
               const parsedProducts = JSON.parse(jsonStr)
               
               if (Array.isArray(parsedProducts)) {
@@ -599,15 +628,6 @@ const handleMessage = (data) => {
           } catch (e) {
             console.log('JSON parse error:', e)
           }
-        }
-        
-        // If there's a pending frame, send next detection request
-        if (pendingVideoFrame.value) {
-          setTimeout(() => {
-            if (!isWaitingForResponse.value && pendingVideoFrame.value) {
-              sendDetectionRequest(pendingVideoFrame.value)
-            }
-          }, 500) // Longer delay to reduce interruptions
         }
       }
       break
@@ -666,6 +686,7 @@ const disconnect = () => {
   actualModel.value = selectedModel.value // Reset to selected model
   modelSwitchNotification.value = null // Clear any notifications
   detectedProducts.value = [] // Clear detected products
+  stopLiveDetection() // Stop live detection
   stopRecording()
 }
 
@@ -737,29 +758,53 @@ const toggleMute = () => {
   }
 }
 
-// Send video frame with smart prompting
+// Ultra-efficient live detection system - no queues, just live intervals
+let detectionIntervalId = null
+let lastDetectionFrame = null
+
+// Send video frame - just store latest frame, detection happens on interval
 const sendVideoFrame = (frameData) => {
   if (ws.value && ws.value.readyState === WebSocket.OPEN) {
-    // Always store the latest frame
-    pendingVideoFrame.value = frameData
+    // Always store the latest frame for live detection
+    lastDetectionFrame = frameData
     
-    // If in scanner mode and not waiting for response, send prompt with frame
-    if (currentView.value === 'scanner' && !isWaitingForResponse.value) {
-      sendDetectionRequest(frameData)
-    } else {
-      // Just send the video frame without prompt to avoid interruption
-      ws.value.send(JSON.stringify({
-        type: 'video',
-        data: frameData.data,
-        mimeType: frameData.mimeType
-      }))
+    // Just send the video stream continuously (for live video feed)
+    ws.value.send(JSON.stringify({
+      type: 'video',
+      data: frameData.data,
+      mimeType: frameData.mimeType
+    }))
+  }
+}
+
+// Start live detection interval - sends detection requests at regular intervals
+const startLiveDetection = (intervalMs = 2000) => {
+  if (detectionIntervalId) {
+    clearInterval(detectionIntervalId)
+  }
+  
+  console.log(`Starting live detection every ${intervalMs}ms`)
+  
+  detectionIntervalId = setInterval(() => {
+    // Only send detection if we have a frame and not currently waiting
+    if (lastDetectionFrame && !isWaitingForResponse.value && currentView.value === 'scanner') {
+      sendDetectionRequest(lastDetectionFrame)
     }
+  }, intervalMs)
+}
+
+// Stop live detection
+const stopLiveDetection = () => {
+  if (detectionIntervalId) {
+    clearInterval(detectionIntervalId)
+    detectionIntervalId = null
+    console.log('Stopped live detection')
   }
 }
 
 // Send detection request with prompt
 const sendDetectionRequest = (frameData) => {
-  if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+  if (ws.value && ws.value.readyState === WebSocket.OPEN && frameData) {
     isWaitingForResponse.value = true
     
     // Clear previous JSON response for new detection
@@ -776,10 +821,19 @@ const sendDetectionRequest = (frameData) => {
     const logEntry = `${timestamp}: Sent detection request`
     detectionLogs.value.push(logEntry)
     
-    // Keep only last 10 logs
-    if (detectionLogs.value.length > 10) {
-      detectionLogs.value = detectionLogs.value.slice(-10)
+    // Keep only last 20 logs
+    if (detectionLogs.value.length > 20) {
+      detectionLogs.value = detectionLogs.value.slice(-20)
     }
+  }
+}
+
+// Update detection interval
+const updateDetectionInterval = (intervalMs) => {
+  console.log(`Updating detection interval to ${intervalMs}ms`)
+  if (currentView.value === 'scanner' && isConnected.value) {
+    stopLiveDetection()
+    startLiveDetection(intervalMs)
   }
 }
 
@@ -801,6 +855,7 @@ const addMessage = (type, content, finalized = true) => {
 
 // Cleanup
 onUnmounted(() => {
+  stopLiveDetection()
   disconnect()
 })
 

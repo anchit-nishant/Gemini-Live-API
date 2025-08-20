@@ -165,25 +165,78 @@ const productOffers = {
     originalPrice: 349,
     salePrice: 297,
     validUntil: '2024-12-31'
+  },
+  'smartwatch': {
+    title: 'Premium Smartwatch',
+    discount: 20,
+    description: 'Advanced smartwatch with health monitoring and notifications.',
+    originalPrice: 299,
+    salePrice: 239,
+    validUntil: '2024-12-31'
+  },
+  'smartphone': {
+    title: 'Latest Smartphone',
+    discount: 15,
+    description: 'Cutting-edge smartphone with advanced camera and features.',
+    originalPrice: 699,
+    salePrice: 594,
+    validUntil: '2024-12-31'
+  },
+  'tablet': {
+    title: 'High-Performance Tablet',
+    discount: 18,
+    description: 'Versatile tablet for work and entertainment.',
+    originalPrice: 499,
+    salePrice: 409,
+    validUntil: '2024-12-31'
+  },
+  'laptop': {
+    title: 'Ultra-Portable Laptop',
+    discount: 12,
+    description: 'Lightweight laptop with powerful performance.',
+    originalPrice: 999,
+    salePrice: 879,
+    validUntil: '2024-12-31'
   }
 }
 
 const getBoundingBoxStyle = (boundingBox) => {
   if (!boundingBox || boundingBox.length !== 4) return {}
   
-  const [ymin, xmin, ymax, xmax] = boundingBox
+  // Handle different coordinate formats from the model
+  // Based on logs: [363, 680, 936, 769] appears to be [left, top, right, bottom]
+  const [coord1, coord2, coord3, coord4] = boundingBox
   
-  // Convert from 0-1000 scale to percentage
-  const left = (xmin / 1000) * 100
-  const top = (ymin / 1000) * 100
-  const width = ((xmax - xmin) / 1000) * 100
-  const height = ((ymax - ymin) / 1000) * 100
+  // Try to detect coordinate format based on values
+  let left, top, width, height
+  
+  // If values suggest [left, top, right, bottom] format (most common from vision models)
+  if (coord1 < coord3 && coord2 < coord4) {
+    left = (coord1 / 1000) * 100
+    top = (coord2 / 1000) * 100
+    width = ((coord3 - coord1) / 1000) * 100
+    height = ((coord4 - coord2) / 1000) * 100
+  } 
+  // If values suggest [top, left, bottom, right] format (our expected format)
+  else if (coord2 < coord4 && coord1 < coord3) {
+    left = (coord2 / 1000) * 100
+    top = (coord1 / 1000) * 100
+    width = ((coord4 - coord2) / 1000) * 100
+    height = ((coord3 - coord1) / 1000) * 100
+  }
+  // Fallback: assume [left, top, right, bottom]
+  else {
+    left = (coord1 / 1000) * 100
+    top = (coord2 / 1000) * 100
+    width = ((coord3 - coord1) / 1000) * 100
+    height = ((coord4 - coord2) / 1000) * 100
+  }
   
   return {
-    left: `${left}%`,
-    top: `${top}%`,
-    width: `${width}%`,
-    height: `${height}%`
+    left: `${Math.max(0, left)}%`,
+    top: `${Math.max(0, top)}%`,
+    width: `${Math.max(1, width)}%`,
+    height: `${Math.max(1, height)}%`
   }
 }
 

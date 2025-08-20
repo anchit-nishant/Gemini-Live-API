@@ -74,6 +74,17 @@ credentials.json
 *.tmp
 *.temp
 
+# Claude CLI files
+.claude/
+[Cc]laude.md
+[Cc]laude_*.md
+CLAUDE.md
+
+# Gemini CLI files
+[Gg]emini.md
+[Gg]emini_*.md
+GEMINI.md
+
 # Documentation - keep only README.md
 *.md
 !README.md

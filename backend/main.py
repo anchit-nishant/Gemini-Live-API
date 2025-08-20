@@ -36,6 +36,7 @@ load_dotenv()
 
 # Import configuration module
 from config import config
+from product_prompts import PRODUCT_DETECTION_PROMPT
 
 # Configure logging using config module
 logging.basicConfig(
@@ -118,6 +119,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
         input_transcription = cfg.get("inputTranscription", config.DEFAULT_INPUT_TRANSCRIPTION)
         output_transcription = cfg.get("outputTranscription", config.DEFAULT_OUTPUT_TRANSCRIPTION)
         enable_video = cfg.get("enableVideo", config.DEFAULT_ENABLE_VIDEO)
+        product_detection_mode = cfg.get("productDetectionMode", False)
         
         # Smart model selection - only switch when necessary
         original_model = model_id
@@ -142,7 +144,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             logger.info(f"Using selected model: {model_id}")
         
         logger.info(f"Features: output_mode={output_mode}, VAD={enable_vad}, interruption={enable_interruption}, "
-                   f"input_transcription={input_transcription}, output_transcription={output_transcription}, video={enable_video}")
+                   f"input_transcription={input_transcription}, output_transcription={output_transcription}, video={enable_video}, "
+                   f"product_detection={product_detection_mode}")
         
         # Determine response modalities based on output mode
         response_modalities = ['AUDIO'] if output_mode == 'audio' else ['TEXT']
@@ -204,32 +207,11 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             async with client.aio.live.connect(model=model_id, config=live_cfg) as sess:
                 logger.info(f"Connected to {model_id} with voice {voice}")
                 
-                # Send initial greeting to start the conversation
-                # await sess.send_realtime_input(text="Hey! I'm here and ready. What's on your mind?")
-                # initial_prompt = """
-                #     You are an object detection assistant. Your task is to continuously analyze the incoming video stream and identify all prominent objects.
-
-                #     For each frame, you must provide a response in a single, complete JSON format. Do not include any text or markdown formatting outside of the JSON string.
-
-                #     The JSON output should be an array of objects, where each object represents a detected item and contains the following keys:
-                #     - "object_name": A string describing the detected object.
-                #     - "bounding_box": An array of four numbers representing the bounding box of the object in the format [ymin, xmin, ymax, xmax]. The coordinates should be normalized to a 0-1000 scale.
-
-                #     Example of a valid JSON response:
-                #     [
-                #     {
-                #         "object_name": "a blue car",
-                #         "bounding_box": [250, 400, 600, 800]
-                #     },
-                #     {
-                #         "object_name": "a person walking",
-                #         "bounding_box": [500, 100, 850, 300]
-                #     }
-                #     ]
-
-                #     If no objects are detected in a frame, send an empty JSON array [].
-                #     """
-                initial_prompt="Hi"
+                # Choose appropriate prompt based on mode
+                if product_detection_mode:
+                    initial_prompt = PRODUCT_DETECTION_PROMPT
+                else:
+                    initial_prompt = "Hey! I'm here and ready. What's on your mind?"
                 await sess.send_realtime_input(text=initial_prompt)
                 logger.info("Sent initial greeting")
                 
@@ -257,8 +239,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 await ws.send_json(connection_response)
                 
                 # Start forwarding tasks
-                recv_task = asyncio.create_task(forward_model(sess, ws))
-                send_task = asyncio.create_task(forward_browser(sess, ws))
+                recv_task = asyncio.create_task(forward_model(sess, ws, product_detection_mode))
+                send_task = asyncio.create_task(forward_browser(sess, ws, product_detection_mode))
                 keep_alive_task = asyncio.create_task(keep_alive(sess))
                 
                 try:
@@ -293,7 +275,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
             except:
                 pass
 
-async def forward_browser(sess, ws):
+async def forward_browser(sess, ws, product_detection_mode=False):
     """Forward messages from browser to Gemini"""
     try:
         while True:
@@ -328,7 +310,15 @@ async def forward_browser(sess, ws):
                             video_data = base64.b64decode(msg_json['data'])
                             video_blob = Blob(data=video_data, mime_type=msg_json.get('mimeType', 'image/jpeg'))
                             logger.info(f"Sending video frame: {len(video_data)} bytes")
+                            
+                            # Send video frame
                             await sess.send_realtime_input(video=video_blob)
+                            
+                            # If there's a prompt, also send it as text (smart prompting from frontend)
+                            if msg_json.get('prompt') and product_detection_mode:
+                                logger.info(f"Sending detection prompt with frame")
+                                await sess.send_realtime_input(text=msg_json['prompt'])
+                                
                         except Exception as e:
                             logger.error(f"Video processing error: {e}")
                         
@@ -377,7 +367,7 @@ async def keep_alive(sess):
         else:
             logger.error(f"Keep-alive error: {e}")
 
-async def forward_model(sess, ws):
+async def forward_model(sess, ws, product_detection_mode=False):
     """Forward responses from Gemini to browser"""
     try:
         logger.info("Starting to receive from model")
@@ -394,10 +384,68 @@ async def forward_model(sess, ws):
                     # Handle text responses
                     if rsp.text is not None:
                         logger.info(f"Text: {rsp.text}")
-                        await ws.send_json({
-                            "type": "text",
-                            "content": rsp.text
-                        })
+                        
+                        # Only try to parse as JSON in product detection mode
+                        if product_detection_mode:
+                            try:
+                                # Clean the response text - remove markdown formatting if present
+                                clean_text = rsp.text.strip()
+                                if clean_text.startswith('```json'):
+                                    clean_text = clean_text[7:]
+                                if clean_text.endswith('```'):
+                                    clean_text = clean_text[:-3]
+                                clean_text = clean_text.strip()
+                                
+                                # Try to parse as JSON
+                                if clean_text.startswith('[') and clean_text.endswith(']'):
+                                    detected_products = json.loads(clean_text)
+                                    
+                                    # Validate the JSON structure
+                                    if isinstance(detected_products, list):
+                                        valid_products = []
+                                        for product in detected_products:
+                                            if (isinstance(product, dict) and 
+                                                'object_name' in product and 
+                                                'bounding_box' in product and
+                                                isinstance(product['bounding_box'], list) and
+                                                len(product['bounding_box']) == 4):
+                                                
+                                                # Add unique ID for tracking
+                                                product['id'] = f"{product['object_name']}_{hash(str(product['bounding_box']))}"
+                                                valid_products.append(product)
+                                        
+                                        # Send as product detection data
+                                        await ws.send_json({
+                                            "type": "productDetection",
+                                            "products": valid_products
+                                        })
+                                        logger.info(f"Detected {len(valid_products)} products")
+                                    else:
+                                        # Fallback to regular text
+                                        await ws.send_json({
+                                            "type": "text",
+                                            "content": rsp.text
+                                        })
+                                else:
+                                    # Not JSON format, send as regular text
+                                    await ws.send_json({
+                                        "type": "text",
+                                        "content": rsp.text
+                                    })
+                                    
+                            except json.JSONDecodeError:
+                                # If JSON parsing fails, send as regular text
+                                logger.debug("Failed to parse as JSON, sending as text")
+                                await ws.send_json({
+                                    "type": "text",
+                                    "content": rsp.text
+                                })
+                        else:
+                            # Regular chat mode - just send text as-is
+                            await ws.send_json({
+                                "type": "text",
+                                "content": rsp.text
+                            })
                     
                     # Handle audio data
                     if rsp.data is not None:
