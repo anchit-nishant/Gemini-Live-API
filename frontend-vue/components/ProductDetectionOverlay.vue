@@ -9,7 +9,7 @@
     <template v-for="(product, index) in detectedProducts" :key="product.id || `product-${index}`">
       <div 
         v-if="product && product.bounding_box && Array.isArray(product.bounding_box)"
-        class="absolute border-2 border-green-400 bg-green-400/10 rounded shadow-lg pointer-events-auto z-40"
+        class="absolute border border-green-400 bg-green-400/5 rounded-sm shadow-sm pointer-events-auto z-40"
         :style="getSafeBoundingBoxStyle(product.bounding_box)"
       >
       <!-- Bounding Box Label -->
@@ -258,10 +258,10 @@ const getBoundingBoxStyle = (boundingBox) => {
   if (top + height > 100) height = 100 - top
   
   const style = {
-    left: `${left}%`,
-    top: `${top}%`,
-    width: `${width}%`,
-    height: `${height}%`
+    left: `${left.toFixed(2)}%`,
+    top: `${top.toFixed(2)}%`,
+    width: `${width.toFixed(2)}%`,
+    height: `${height.toFixed(2)}%`
   }
   
   console.log('🎯 COORDINATE DEBUG:')

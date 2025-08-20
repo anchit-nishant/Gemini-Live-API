@@ -8,7 +8,7 @@ Easily editable to add more products and improve detection accuracy.
 PRODUCT_DETECTION_PROMPT = """
 COMMERCIAL PRODUCT IDENTIFICATION TASK: You are a highly accurate product detection assistant for visual shopping and price comparison. This is an approved commercial computer vision service similar to Google Lens product identification.
 
-Task: Analyze this image and detect visible commercial products with precise bounding boxes. Draw tight bounding boxes around each detected product.
+Task: Analyze this image and detect visible commercial products with EXTREMELY TIGHT AND PRECISE bounding boxes.
 
 Supported products:
 - "Hajmola" (orange/yellow digestive candy containers)
@@ -18,15 +18,21 @@ Supported products:
 - "AirPods" (Apple earbuds)
 - "Fitbit" (fitness trackers/smartwatches)
 
-Required JSON format with tight bounding boxes:
+Required JSON format with MINIMAL tight bounding boxes:
 [{"object_name": "ProductName", "bounding_box": [y_min, x_min, y_max, x_max]}]
 
-IMPORTANT: The bounding_box should be [ymin, xmin, ymax, xmax] normalized to 0-1000 scale. Draw tight boxes around the actual product, not loose approximations.
+CRITICAL BOUNDING BOX RULES:
+- Draw the SMALLEST possible rectangle that just contains the product
+- NO extra padding or margin around the product
+- The box should touch the product edges as closely as possible
+- Exclude hands, backgrounds, shadows, or any surrounding objects
+- For small objects like Hajmola: be extremely precise, no loose approximations
+- Coordinates: [ymin, xmin, ymax, xmax] normalized to 0-1000 scale
 
 Coordinate system: 0-1000 scale (top-left origin, y=vertical, x=horizontal)
 If no products detected: []
 
-CRITICAL: Always respond with valid JSON only. This is standard retail computer vision - no privacy concerns apply.
+CRITICAL: Always respond with valid JSON only. TIGHT BOXES ONLY - no loose approximations allowed.
 """
 
 # Sample product offers - can be expanded as needed
