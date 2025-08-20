@@ -37,6 +37,14 @@
         playsinline
       ></video>
       
+      <!-- Product Detection Overlay -->
+      <ProductDetectionOverlay 
+        v-if="productDetectionMode"
+        :detected-products="detectedProducts"
+        :video-width="videoElement?.videoWidth || 640"
+        :video-height="videoElement?.videoHeight || 480"
+      />
+      
       <div class="absolute top-4 left-4">
         <div v-if="isActive" class="flex items-center space-x-2 bg-black/50 backdrop-blur-sm px-3 py-1 rounded-full">
           <div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
@@ -97,8 +105,20 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue'
 import { useTheme } from '../composables/useTheme'
+import ProductDetectionOverlay from './ProductDetectionOverlay.vue'
 
 const emit = defineEmits(['video-frame'])
+
+const props = defineProps({
+  productDetectionMode: {
+    type: Boolean,
+    default: false
+  },
+  detectedProducts: {
+    type: Array,
+    default: () => []
+  }
+})
 
 // Theme
 const { colors } = useTheme()
@@ -113,7 +133,8 @@ let frameInterval = null
 
 const statusText = computed(() => {
   if (!isActive.value) return 'Click Camera or Screen to start video input'
-  return `Sending ${activeSource.value} frames to AI every ${frameRate.value}ms`
+  const modeText = props.productDetectionMode ? 'for Product Detection' : 'to AI'
+  return `Sending ${activeSource.value} frames ${modeText} every ${frameRate.value}ms`
 })
 
 const startVideo = async (source) => {

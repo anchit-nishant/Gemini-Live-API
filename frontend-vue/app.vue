@@ -1,87 +1,144 @@
 <template>
   <div class="min-h-screen bg-gradient-to-br" :class="colors.background">
-    <!-- Background pattern -->
-    <div class="absolute inset-0 opacity-20">
-      <div class="absolute inset-0" style="background-image: url(&quot;data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E&quot;)"></div>
-    </div>
-    
-    <div class="relative z-10 max-w-7xl mx-auto p-4 sm:p-6">
-      <!-- Header -->
-      <header class="mb-6 sm:mb-8">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div class="flex items-center space-x-3 sm:space-x-4">
-            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br flex items-center justify-center flex-shrink-0" :class="colors.primary">
-              <svg class="w-6 h-6 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+    <!-- Global Navigation Header - Always Visible -->
+    <header class="relative z-50 bg-white/90 backdrop-blur-sm border-b p-4" :class="colors.border">
+      <div class="flex justify-between items-center max-w-7xl mx-auto">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center flex-shrink-0" :class="colors.primary">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold" :class="colors.headerText">
+              Gemini Live {{ currentView === 'scanner' ? 'Scanner' : 'Chat' }}
+            </h1>
+            <p class="text-sm" :class="colors.textSecondary">
+              {{ currentView === 'scanner' ? 'Product detection with offers' : 'Real-time AI conversation' }}
+            </p>
+          </div>
+        </div>
+        
+        <div class="flex items-center space-x-4">
+          <!-- View Toggle Tabs - Always Visible -->
+          <div class="flex backdrop-blur-sm rounded-lg p-1 border" :class="[colors.surface, colors.border]">
+            <button
+              @click="switchToChat"
+              class="flex items-center space-x-2 px-4 py-2 text-sm rounded-md font-medium transition-all"
+              :class="[
+                currentView === 'chat' 
+                  ? 'bg-blue-600 text-white shadow-sm' 
+                  : colors.text + ' hover:bg-opacity-10 hover:bg-blue-500'
+              ]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
-            </div>
-            <div>
-              <h1 class="text-2xl sm:text-3xl font-bold" :class="colors.headerText">Gemini Live Chat</h1>
-              <p class="text-sm sm:text-base" :class="colors.textSecondary">Real-time AI conversation</p>
-            </div>
+              <span>Chat</span>
+            </button>
+            
+            <button
+              @click="switchToScanner"
+              class="flex items-center space-x-2 px-4 py-2 text-sm rounded-md font-medium transition-all"
+              :class="[
+                currentView === 'scanner' 
+                  ? 'bg-orange-500 text-white shadow-sm' 
+                  : colors.text + ' hover:bg-opacity-10 hover:bg-orange-500'
+              ]"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+              </svg>
+              <span>Scanner</span>
+            </button>
           </div>
           
-          <div class="flex items-center space-x-4">
-            <!-- Theme Selector -->
+          <!-- Theme Selector -->
+          <div class="relative">
             <div class="relative">
-              <div class="relative">
-                <button 
-                  @click="showThemes = !showThemes"
-                  class="flex items-center space-x-2 px-3 py-2 text-sm rounded-lg border focus:border-purple-500 focus:outline-none transition-colors backdrop-blur-sm"
-                  :class="[colors.surface, colors.border, 'hover:' + colors.border.replace('border-', 'border-')]"
-                >
-                  <div 
-                    class="w-3 h-3 rounded-full bg-gradient-to-r flex-shrink-0"
-                    :class="themes[currentTheme]?.colors.primary"
-                  ></div>
-                  <span :class="colors.textSecondary">{{ themes[currentTheme]?.name || 'Theme' }}</span>
-                  <svg 
-                    class="w-4 h-4 transition-transform duration-200" 
-                    :class="[colors.textMuted, { 'rotate-180': showThemes }]"
-                    fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown -->
+              <button 
+                @click="showThemes = !showThemes"
+                class="flex items-center space-x-2 px-3 py-2 text-sm rounded-lg border focus:border-purple-500 focus:outline-none transition-colors backdrop-blur-sm"
+                :class="[colors.surface, colors.border, 'hover:' + colors.border.replace('border-', 'border-')]"
+              >
                 <div 
-                  v-show="showThemes"
-                  class="absolute right-0 mt-2 w-48 rounded-lg border backdrop-blur-sm shadow-xl z-50 max-h-60 overflow-y-auto"
-                  :class="[colors.surface, colors.border]"
+                  class="w-3 h-3 rounded-full bg-gradient-to-r flex-shrink-0"
+                  :class="themes[currentTheme]?.colors.primary"
+                ></div>
+                <span :class="colors.textSecondary">{{ themes[currentTheme]?.name || 'Theme' }}</span>
+                <svg 
+                  class="w-4 h-4 transition-transform duration-200" 
+                  :class="[colors.textMuted, { 'rotate-180': showThemes }]"
+                  fill="none" stroke="currentColor" viewBox="0 0 24 24"
                 >
-                  <div class="p-2">
-                    <button
-                      v-for="theme in availableThemes"
-                      :key="theme.key"
-                      @click="selectTheme(theme.key)"
-                      class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors"
-                      :class="[
-                        currentTheme === theme.key ? 'bg-purple-600/20' : '',
-                        'hover:' + colors.surfaceHover.replace('bg-', 'bg-')
-                      ]"
-                    >
-                      <div 
-                        class="w-4 h-4 rounded-full bg-gradient-to-r flex-shrink-0"
-                        :class="theme.preview"
-                      ></div>
-                      <span class="text-sm" :class="colors.text">{{ theme.name }}</span>
-                      <svg v-if="currentTheme === theme.key" class="w-4 h-4 text-purple-400 ml-auto" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                      </svg>
-                    </button>
-                  </div>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              
+              <!-- Dropdown -->
+              <div 
+                v-show="showThemes"
+                class="absolute right-0 mt-2 w-48 rounded-lg border backdrop-blur-sm shadow-xl z-50 max-h-60 overflow-y-auto"
+                :class="[colors.surface, colors.border]"
+              >
+                <div class="p-2">
+                  <button
+                    v-for="theme in availableThemes"
+                    :key="theme.key"
+                    @click="selectTheme(theme.key)"
+                    class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors"
+                    :class="[
+                      currentTheme === theme.key ? 'bg-purple-600/20' : '',
+                      'hover:' + colors.surfaceHover.replace('bg-', 'bg-')
+                    ]"
+                  >
+                    <div 
+                      class="w-4 h-4 rounded-full bg-gradient-to-r flex-shrink-0"
+                      :class="theme.preview"
+                    ></div>
+                    <span class="text-sm" :class="colors.text">{{ theme.name }}</span>
+                    <svg v-if="currentTheme === theme.key" class="w-4 h-4 text-purple-400 ml-auto" fill="currentColor" viewBox="0 0 20 20">
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                  </button>
                 </div>
               </div>
             </div>
-            
-            <ConnectionStatus :status="connectionStatus" :is-connected="isConnected" />
           </div>
+          
+          <ConnectionStatus :status="connectionStatus" :is-connected="isConnected" />
         </div>
-      </header>
+      </div>
+    </header>
 
-      <!-- Main Content -->
-      <div class="relative">
+    <!-- Scanner Mode - Full Screen Below Header -->
+    <ProductScanner 
+      v-if="currentView === 'scanner'"
+      :is-connected="isConnected"
+      :detected-products="detectedProducts"
+      :actual-model="actualModel"
+      :selected-model="selectedModel"
+      :models="models"
+      :last-json-response="lastJsonResponse"
+      :detection-logs="detectionLogs"
+      :is-waiting-for-response="isWaitingForResponse"
+      @video-frame="sendVideoFrame"
+      @connect-scanner="connectScanner"
+      @disconnect-scanner="disconnect"
+      @update:model="selectedModel = $event"
+      class="h-[calc(100vh-80px)]"
+    />
+    
+    <!-- Chat Mode - Original Layout Below Header -->
+    <div v-else class="h-[calc(100vh-80px)] relative">
+      <!-- Background pattern -->
+      <div class="absolute inset-0 opacity-20">
+        <div class="absolute inset-0" style="background-image: url(&quot;data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E&quot;)"></div>
+      </div>
+      
+      <div class="relative z-10 max-w-7xl mx-auto p-4 sm:p-6 h-full">
+        <!-- Chat Content -->
+        <div class="relative">
         <!-- Model Switch Notification -->
         <div v-if="modelSwitchNotification" class="absolute top-0 left-1/2 transform -translate-x-1/2 z-30 mt-4">
           <div class="bg-blue-600 text-white px-6 py-3 rounded-lg shadow-lg border border-blue-500 max-w-md">
@@ -102,10 +159,12 @@
           </div>
         </div>
 
-        <!-- Video Panel - Responsive floating overlay -->
-        <div v-if="features.enableVideo && isConnected" 
+        <!-- Video Panel - Only show in chat mode -->
+        <div v-if="features.enableVideo && isConnected && currentView === 'chat'" 
              class="absolute top-0 right-0 z-20 w-80 max-w-[90vw] m-2 sm:m-4">
-          <VideoPanel @video-frame="sendVideoFrame" />
+          <VideoPanel 
+            @video-frame="sendVideoFrame"
+          />
         </div>
         
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -167,6 +226,7 @@
             />
           </div>
         </div>
+        </div>
       </div>
     </div>
   </div>
@@ -179,6 +239,7 @@ import ControlPanel from './components/ControlPanel.vue'
 import AudioVisualizer from './components/ModernAudioVisualizer.vue'
 import ChatPanel from './components/ChatPanel.vue'
 import VideoPanel from './components/VideoPanel.vue'
+import ProductScanner from './components/ProductScanner.vue'
 import { useSimplePCMAudio } from './composables/useSimplePCMAudio'
 import { useTheme } from './composables/useTheme'
 
@@ -206,6 +267,16 @@ const features = ref({
   outputMode: 'audio'
 })
 
+// View State
+const currentView = ref('chat') // 'chat' or 'scanner'
+
+// Product Detection State
+const detectedProducts = ref([])
+const lastJsonResponse = ref('')
+const detectionLogs = ref([])
+const isWaitingForResponse = ref(false)
+const pendingVideoFrame = ref(null)
+
 // Model switching state
 const modelSwitchNotification = ref(null)
 
@@ -227,6 +298,63 @@ const showThemes = ref(false)
 const selectTheme = (themeKey) => {
   setTheme(themeKey)
   showThemes.value = false
+}
+
+// View switching functions
+const switchToChat = () => {
+  console.log('Switching to chat mode')
+  currentView.value = 'chat'
+  
+  // Reset to chat mode defaults
+  features.value.outputMode = 'audio'
+  features.value.enableVideo = false
+  
+  // Clear detected products
+  detectedProducts.value = []
+  
+  // Don't auto-reconnect - let user manually connect if needed
+  if (isConnected.value) {
+    disconnect()
+  }
+}
+
+const switchToScanner = () => {
+  console.log('Switching to scanner mode')
+  currentView.value = 'scanner'
+  
+  // Clear detected products
+  detectedProducts.value = []
+  
+  // Don't auto-connect - let user manually connect with their chosen model
+}
+
+// Scanner functions
+const connectScanner = () => {
+  console.log('connectScanner called, current connection status:', isConnected.value)
+  
+  // Clear detected products
+  detectedProducts.value = []
+  
+  // Configure for scanner mode
+  features.value.enableVideo = true
+  features.value.outputMode = 'text' // Product detection works better with text output
+  
+  console.log('Scanner configuration set:', {
+    enableVideo: features.value.enableVideo,
+    outputMode: features.value.outputMode
+  })
+  
+  // Connect or reconnect
+  if (isConnected.value) {
+    console.log('Already connected, reconnecting...')
+    disconnect()
+    setTimeout(() => {
+      connect()
+    }, 1000)
+  } else {
+    console.log('Not connected, connecting...')
+    connect()
+  }
 }
 
 // Connection status
@@ -288,6 +416,7 @@ const connect = async () => {
       ws.value.send(JSON.stringify({
         model: selectedModel.value,
         voice: selectedVoice.value,
+        productDetectionMode: currentView.value === 'scanner',
         ...features.value
       }))
     }
@@ -360,10 +489,6 @@ const handleMessage = (data) => {
       }
       break
       
-    case 'text':
-      addMessage('assistant', data.content)
-      break
-      
     case 'inputTranscription':
       inputTranscription.value = data.text
       // Only add as message when complete sentence
@@ -410,6 +535,20 @@ const handleMessage = (data) => {
         lastUserMsg.finalized = true
         inputTranscription.value = ''
       }
+      
+      // In scanner mode, allow next detection request
+      if (currentView.value === 'scanner') {
+        isWaitingForResponse.value = false
+        
+        // If there's a pending frame, send next detection request
+        if (pendingVideoFrame.value) {
+          setTimeout(() => {
+            if (!isWaitingForResponse.value && pendingVideoFrame.value) {
+              sendDetectionRequest(pendingVideoFrame.value)
+            }
+          }, 100) // Small delay to avoid rapid fire
+        }
+      }
       break
       
     case 'generationComplete':
@@ -420,11 +559,95 @@ const handleMessage = (data) => {
       }
       // Clear output transcription when generation is complete
       outputTranscription.value = ''
+      
+      // In scanner mode, allow next detection request
+      if (currentView.value === 'scanner') {
+        isWaitingForResponse.value = false
+        
+        // Try to parse the accumulated JSON response
+        if (lastJsonResponse.value) {
+          try {
+            const jsonStr = lastJsonResponse.value.trim()
+            if (jsonStr.startsWith('[') && jsonStr.endsWith(']')) {
+              const parsedProducts = JSON.parse(jsonStr)
+              
+              if (Array.isArray(parsedProducts)) {
+                // Add IDs and send to product detection handler
+                const validProducts = parsedProducts.filter(product => 
+                  product && 
+                  product.object_name && 
+                  product.bounding_box && 
+                  Array.isArray(product.bounding_box) && 
+                  product.bounding_box.length === 4
+                ).map(product => ({
+                  ...product,
+                  id: `${product.object_name}_${Math.random()}`
+                }))
+                
+                // Update detected products
+                detectedProducts.value = validProducts
+                
+                const timestamp = new Date().toLocaleTimeString()
+                const logEntry = `${timestamp}: Detected ${validProducts.length} products`
+                detectionLogs.value.push(logEntry)
+                
+                if (detectionLogs.value.length > 20) {
+                  detectionLogs.value = detectionLogs.value.slice(-20)
+                }
+              }
+            }
+          } catch (e) {
+            console.log('JSON parse error:', e)
+          }
+        }
+        
+        // If there's a pending frame, send next detection request
+        if (pendingVideoFrame.value) {
+          setTimeout(() => {
+            if (!isWaitingForResponse.value && pendingVideoFrame.value) {
+              sendDetectionRequest(pendingVideoFrame.value)
+            }
+          }, 500) // Longer delay to reduce interruptions
+        }
+      }
       break
       
     case 'interrupted':
       audio.stopPlayback()
       addMessage('system', 'Response interrupted')
+      break
+      
+    case 'productDetection':
+      detectedProducts.value = data.products || []
+      
+      // Log for debugging
+      const timestamp = new Date().toLocaleTimeString()
+      const logEntry = `${timestamp}: Detected ${data.products?.length || 0} products`
+      detectionLogs.value.push(logEntry)
+      
+      // Keep only last 10 logs
+      if (detectionLogs.value.length > 10) {
+        detectionLogs.value = detectionLogs.value.slice(-10)
+      }
+      break
+      
+    case 'text':
+      // Capture raw JSON responses for debugging in scanner mode
+      if (currentView.value === 'scanner') {
+        // Accumulate streaming JSON response
+        lastJsonResponse.value += data.content || ''
+        
+        const timestamp = new Date().toLocaleTimeString()
+        const logEntry = `${timestamp}: Raw response: ${data.content?.substring(0, 50) || 'empty'}...`
+        detectionLogs.value.push(logEntry)
+        
+        // Keep only last 10 logs
+        if (detectionLogs.value.length > 10) {
+          detectionLogs.value = detectionLogs.value.slice(-10)
+        }
+      } else {
+        addMessage('assistant', data.content)
+      }
       break
       
     case 'error':
@@ -442,6 +665,7 @@ const disconnect = () => {
   isConnected.value = false
   actualModel.value = selectedModel.value // Reset to selected model
   modelSwitchNotification.value = null // Clear any notifications
+  detectedProducts.value = [] // Clear detected products
   stopRecording()
 }
 
@@ -513,14 +737,49 @@ const toggleMute = () => {
   }
 }
 
-// Send video frame
+// Send video frame with smart prompting
 const sendVideoFrame = (frameData) => {
   if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+    // Always store the latest frame
+    pendingVideoFrame.value = frameData
+    
+    // If in scanner mode and not waiting for response, send prompt with frame
+    if (currentView.value === 'scanner' && !isWaitingForResponse.value) {
+      sendDetectionRequest(frameData)
+    } else {
+      // Just send the video frame without prompt to avoid interruption
+      ws.value.send(JSON.stringify({
+        type: 'video',
+        data: frameData.data,
+        mimeType: frameData.mimeType
+      }))
+    }
+  }
+}
+
+// Send detection request with prompt
+const sendDetectionRequest = (frameData) => {
+  if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+    isWaitingForResponse.value = true
+    
+    // Clear previous JSON response for new detection
+    lastJsonResponse.value = ''
+    
     ws.value.send(JSON.stringify({
       type: 'video',
       data: frameData.data,
-      mimeType: frameData.mimeType
+      mimeType: frameData.mimeType,
+      prompt: 'Analyze this frame and respond ONLY with JSON array: [{"object_name":"product","bounding_box":[top,left,bottom,right]}]. No other text.'
     }))
+    
+    const timestamp = new Date().toLocaleTimeString()
+    const logEntry = `${timestamp}: Sent detection request`
+    detectionLogs.value.push(logEntry)
+    
+    // Keep only last 10 logs
+    if (detectionLogs.value.length > 10) {
+      detectionLogs.value = detectionLogs.value.slice(-10)
+    }
   }
 }
 
@@ -546,10 +805,22 @@ onUnmounted(() => {
 })
 
 // Page meta
+const pageTitle = computed(() => {
+  return currentView.value === 'scanner' 
+    ? 'Gemini Live Scanner - Product Detection' 
+    : 'Gemini Live Chat - Real-time AI Conversation'
+})
+
+const pageDescription = computed(() => {
+  return currentView.value === 'scanner'
+    ? 'Real-time product detection with AI-powered offers and discounts'
+    : 'Experience real-time voice and video chat with Gemini AI'
+})
+
 useHead({
-  title: 'Gemini Live Chat - Real-time AI Conversation',
+  title: pageTitle,
   meta: [
-    { name: 'description', content: 'Experience real-time voice and video chat with Gemini AI' }
+    { name: 'description', content: pageDescription }
   ]
 })
 </script>
