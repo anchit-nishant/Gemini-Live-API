@@ -1,33 +1,39 @@
 <template>
-  <div class="absolute inset-0 pointer-events-none">
+  <div class="absolute inset-0 pointer-events-none overflow-hidden">
+    <!-- Debug info overlay -->
+    <div class="absolute top-4 left-4 bg-green-500 text-white px-2 py-1 rounded text-xs z-50 font-bold">
+      ✅ {{ detectedProducts.length }} products detected
+    </div>
+    
     <!-- Product Detection Overlays -->
-    <div 
-      v-for="product in detectedProducts" 
-      :key="product.id"
-      class="absolute border-2 border-green-400 rounded-lg shadow-lg pointer-events-auto"
-      :style="getBoundingBoxStyle(product.bounding_box)"
-    >
+    <template v-for="(product, index) in detectedProducts" :key="product.id || `product-${index}`">
+      <div 
+        v-if="product && product.bounding_box && Array.isArray(product.bounding_box)"
+        class="absolute border-2 border-green-400 bg-green-400/10 rounded shadow-lg pointer-events-auto z-40"
+        :style="getSafeBoundingBoxStyle(product.bounding_box)"
+      >
       <!-- Bounding Box Label -->
       <div class="absolute -top-8 left-0 bg-green-400 text-black px-2 py-1 rounded text-xs font-medium">
         {{ product.object_name }}
       </div>
       
-      <!-- Offer Panel -->
-      <div 
-        v-if="getProductOffer(product.object_name)"
-        class="absolute top-2 right-2 bg-red-500 text-white p-3 rounded-lg shadow-xl max-w-xs z-10 animate-pulse"
-        @click="showOfferDetails(product, getProductOffer(product.object_name))"
-      >
-        <div class="flex items-center space-x-2">
-          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd" />
-          </svg>
-          <span class="text-xs font-bold">{{ getProductOffer(product.object_name).discount }}% OFF</span>
+        <!-- Offer Panel -->
+        <div 
+          v-if="getProductOffer(product.object_name)"
+          class="absolute top-2 right-2 bg-red-500 text-white p-3 rounded-lg shadow-xl max-w-xs z-10 animate-pulse"
+          @click="showOfferDetails(product, getProductOffer(product.object_name))"
+        >
+          <div class="flex items-center space-x-2">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd" />
+            </svg>
+            <span class="text-xs font-bold">{{ getProductOffer(product.object_name).discount }}% OFF</span>
+          </div>
+          <div class="text-xs mt-1">{{ getProductOffer(product.object_name).title }}</div>
+          <div class="text-xs opacity-90">Click for details</div>
         </div>
-        <div class="text-xs mt-1">{{ getProductOffer(product.object_name).title }}</div>
-        <div class="text-xs opacity-90">Click for details</div>
       </div>
-    </div>
+    </template>
 
     <!-- Offer Details Modal -->
     <div 
@@ -81,7 +87,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
   detectedProducts: {
@@ -97,6 +103,26 @@ const props = defineProps({
     default: 480
   }
 })
+
+// Debug logging for detected products changes  
+watch(() => props.detectedProducts, (newProducts) => {
+  console.log('🎨 OVERLAY DEBUG: ProductDetectionOverlay received products:', newProducts)
+  console.log('🎨 OVERLAY DEBUG: Products length:', newProducts?.length || 0)
+  if (newProducts && newProducts.length > 0) {
+    console.log('🎨 OVERLAY DEBUG: Processing', newProducts.length, 'products for rendering')
+    newProducts.forEach((product, index) => {
+      console.log(`🎨 OVERLAY DEBUG Product ${index}: "${product.object_name}" at [${product.bounding_box}]`)
+      try {
+        const style = getBoundingBoxStyle(product.bounding_box)
+        console.log(`🎨 OVERLAY DEBUG Style ${index}:`, style)
+      } catch (e) {
+        console.error('🎨 OVERLAY ERROR in getBoundingBoxStyle:', e)
+      }
+    })
+  } else {
+    console.log('🎨 OVERLAY DEBUG: No products to render')
+  }
+}, { immediate: true, deep: true })
 
 const selectedOffer = ref(null)
 
@@ -158,6 +184,14 @@ const productOffers = {
     salePrice: 174,
     validUntil: '2024-12-31'
   },
+  'hajmola': {
+    title: 'Hajmola Classic',
+    discount: 30,
+    description: 'Tasty digestive tablets with tangy flavors. Perfect for after meals!',
+    originalPrice: 5,
+    salePrice: 3.50,
+    validUntil: '2024-12-31'
+  },
   'nintendo switch': {
     title: 'Nintendo Switch OLED',
     discount: 15,
@@ -201,55 +235,79 @@ const productOffers = {
 }
 
 const getBoundingBoxStyle = (boundingBox) => {
-  if (!boundingBox || boundingBox.length !== 4) return {}
+  if (!boundingBox || boundingBox.length !== 4) return { display: 'none' }
   
-  // Handle different coordinate formats from the model
-  // Based on logs: [363, 680, 936, 769] appears to be [left, top, right, bottom]
   const [coord1, coord2, coord3, coord4] = boundingBox
   
-  // Try to detect coordinate format based on values
-  let left, top, width, height
+  // CORRECTED: Gemini returns [y_min, x_min, y_max, x_max] format according to docs
+  // See: https://cloud.google.com/vertex-ai/generative-ai/docs/bounding-box-detection
+  const y_min = Math.max(0, Math.min(1000, coord1)) / 10  // Convert 0-1000 to 0-100%
+  const x_min = Math.max(0, Math.min(1000, coord2)) / 10
+  const y_max = Math.max(0, Math.min(1000, coord3)) / 10
+  const x_max = Math.max(0, Math.min(1000, coord4)) / 10
   
-  // If values suggest [left, top, right, bottom] format (most common from vision models)
-  if (coord1 < coord3 && coord2 < coord4) {
-    left = (coord1 / 1000) * 100
-    top = (coord2 / 1000) * 100
-    width = ((coord3 - coord1) / 1000) * 100
-    height = ((coord4 - coord2) / 1000) * 100
-  } 
-  // If values suggest [top, left, bottom, right] format (our expected format)
-  else if (coord2 < coord4 && coord1 < coord3) {
-    left = (coord2 / 1000) * 100
-    top = (coord1 / 1000) * 100
-    width = ((coord4 - coord2) / 1000) * 100
-    height = ((coord3 - coord1) / 1000) * 100
-  }
-  // Fallback: assume [left, top, right, bottom]
-  else {
-    left = (coord1 / 1000) * 100
-    top = (coord2 / 1000) * 100
-    width = ((coord3 - coord1) / 1000) * 100
-    height = ((coord4 - coord2) / 1000) * 100
+  // Simple direct mapping - assume Gemini coordinates match the video frame
+  // The object-contain video should preserve the coordinate system
+  let left = Math.max(0, Math.min(100, x_min))
+  let top = Math.max(0, Math.min(100, y_min))
+  let width = Math.max(0, Math.min(100 - left, x_max - x_min))
+  let height = Math.max(0, Math.min(100 - top, y_max - y_min))
+  
+  // Additional safety: ensure boxes don't exceed container bounds
+  if (left + width > 100) width = 100 - left
+  if (top + height > 100) height = 100 - top
+  
+  const style = {
+    left: `${left}%`,
+    top: `${top}%`,
+    width: `${width}%`,
+    height: `${height}%`
   }
   
-  return {
-    left: `${Math.max(0, left)}%`,
-    top: `${Math.max(0, top)}%`,
-    width: `${Math.max(1, width)}%`,
-    height: `${Math.max(1, height)}%`
+  console.log('🎯 COORDINATE DEBUG:')
+  console.log('  Raw coordinates:', boundingBox)
+  console.log('  Normalized: [y_min, x_min, y_max, x_max] =', [y_min, x_min, y_max, x_max])
+  console.log('  Direct mapping: left=' + left + '%, top=' + top + '%, width=' + width + '%, height=' + height + '%')
+  console.log('  Final CSS style:', style)
+  
+  return style
+}
+
+// Safe wrapper for getBoundingBoxStyle to prevent Vue errors
+const getSafeBoundingBoxStyle = (boundingBox) => {
+  try {
+    return getBoundingBoxStyle(boundingBox)
+  } catch (e) {
+    console.error('🔥 Error in getBoundingBoxStyle:', e)
+    return { display: 'none' }
   }
 }
 
 const getProductOffer = (productName) => {
+  if (!productName) return null
+  
   const normalizedName = productName.toLowerCase()
+  console.log('Looking for offer for product:', normalizedName)
+  
+  // Direct match first
+  if (productOffers[normalizedName]) {
+    console.log('Found direct match:', productOffers[normalizedName])
+    return productOffers[normalizedName]
+  }
   
   // Check for various product keywords
   for (const [key, offer] of Object.entries(productOffers)) {
     if (normalizedName.includes(key) || key.includes(normalizedName)) {
+      console.log('Found keyword match for', key, ':', offer)
       return offer
     }
   }
   
+  // If we get here, the product name isn't in our catalog
+  // This should not happen with proper constrained vocabulary
+  console.warn('Unknown product detected - not in our catalog:', normalizedName)
+  
+  console.log('No offer found for:', normalizedName)
   return null
 }
 

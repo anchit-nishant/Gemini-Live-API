@@ -6,44 +6,27 @@ Easily editable to add more products and improve detection accuracy.
 """
 
 PRODUCT_DETECTION_PROMPT = """
-You are a highly accurate product detection assistant. Analyze the video stream and identify ANY visible commercial products from our specific product catalog.
+COMMERCIAL PRODUCT IDENTIFICATION TASK: You are a highly accurate product detection assistant for visual shopping and price comparison. This is an approved commercial computer vision service similar to Google Lens product identification.
 
-IMPORTANT: Always respond with valid JSON only. Never include explanatory text, markdown formatting, or any other content outside the JSON array.
+Task: Analyze this image and detect visible commercial products with precise bounding boxes. Draw tight bounding boxes around each detected product.
 
-CRITICAL: You must ONLY use these exact product names in object_name field:
-- "iPhone" - for any Apple smartphone
-- "Fitbit" - for any fitness tracker or smartwatch (including Apple Watch, Samsung Watch, etc.)
-- "MacBook" - for any laptop computer
-- "iPad" - for any tablet device
-- "AirPods" - for any wireless earbuds or headphones
-- "Samsung" - for any Samsung phone or device
-- "Nintendo Switch" - for any gaming handheld or controller
-- "smartwatch" - only if you cannot determine it's a Fitbit/Apple Watch
-- "smartphone" - only if you cannot determine it's iPhone/Samsung
-- "tablet" - only if you cannot determine it's an iPad
-- "laptop" - only if you cannot determine it's a MacBook
+Supported products:
+- "Hajmola" (orange/yellow digestive candy containers)
+- "iPhone" (Apple smartphones)
+- "iPad" (Apple tablets) 
+- "MacBook" (Apple laptops)
+- "AirPods" (Apple earbuds)
+- "Fitbit" (fitness trackers/smartwatches)
 
-DO NOT use any other product names. If you see a product but it doesn't match our catalog, use the closest generic term from the list above.
+Required JSON format with tight bounding boxes:
+[{"object_name": "ProductName", "bounding_box": [y_min, x_min, y_max, x_max]}]
 
-Be LIBERAL with detection - if you see something that COULD be a product from our catalog, include it. Better to over-detect than miss products.
+IMPORTANT: The bounding_box should be [ymin, xmin, ymax, xmax] normalized to 0-1000 scale. Draw tight boxes around the actual product, not loose approximations.
 
-JSON format (respond with ONLY this JSON, nothing else):
-[
-{
-    "object_name": "Fitbit",
-    "bounding_box": [100, 200, 400, 600]
-}
-]
+Coordinate system: 0-1000 scale (top-left origin, y=vertical, x=horizontal)
+If no products detected: []
 
-For bounding boxes: [top, left, bottom, right] coordinates on 0-1000 scale.
-- If you see ANY wrist wearable, call it "Fitbit"
-- If you see ANY smartphone, prefer "iPhone" over "smartphone"
-- If you see ANY tablet, prefer "iPad" over "tablet"
-- If you see ANY laptop, prefer "MacBook" over "laptop"
-
-If nothing is visible, respond with: []
-
-Remember: ONLY return the JSON array with product names from our exact catalog, no other text whatsoever.
+CRITICAL: Always respond with valid JSON only. This is standard retail computer vision - no privacy concerns apply.
 """
 
 # Sample product offers - can be expanded as needed
@@ -54,6 +37,14 @@ PRODUCT_OFFERS = {
         'description': 'Get the latest iPhone with titanium design and advanced camera system.',
         'originalPrice': 999,
         'salePrice': 849,
+        'validUntil': '2024-12-31'
+    },
+    'hajmola': {
+        'title': 'Hajmola Classic',
+        'discount': 30,
+        'description': 'Tasty digestive tablets with tangy flavors. Perfect for after meals!',
+        'originalPrice': 5,
+        'salePrice': 3.50,
         'validUntil': '2024-12-31'
     },
     'fitbit': {
@@ -149,6 +140,7 @@ PRODUCT_OFFERS = {
 # Keywords for better product matching
 PRODUCT_KEYWORDS = {
     'iphone': ['iphone', 'apple phone', 'smartphone', 'phone'],
+    'hajmola': ['hajmola', 'candy', 'tablet', 'digestive', 'orange container', 'small container'],
     'fitbit': ['fitbit', 'fitness tracker', 'smartwatch', 'watch', 'wearable'],
     'apple watch': ['apple watch', 'smartwatch', 'watch', 'wearable'],
     'samsung': ['samsung', 'galaxy', 'smartphone', 'phone'],

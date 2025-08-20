@@ -314,10 +314,12 @@ async def forward_browser(sess, ws, product_detection_mode=False):
                             # Send video frame
                             await sess.send_realtime_input(video=video_blob)
                             
-                            # If there's a prompt, also send it as text (smart prompting from frontend)
-                            if msg_json.get('prompt') and product_detection_mode:
-                                logger.info(f"Sending detection prompt with frame")
-                                await sess.send_realtime_input(text=msg_json['prompt'])
+                            # In product detection mode, send detection prompt with every frame
+                            if product_detection_mode:
+                                # Use frontend prompt if provided, otherwise use our constrained detection prompt
+                                prompt_to_send = msg_json.get('prompt', PRODUCT_DETECTION_PROMPT)
+                                logger.info(f"Sending detection prompt with frame: {prompt_to_send[:50]}...")
+                                await sess.send_realtime_input(text=prompt_to_send)
                                 
                         except Exception as e:
                             logger.error(f"Video processing error: {e}")

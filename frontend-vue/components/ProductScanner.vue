@@ -267,21 +267,23 @@
 
         <!-- Desktop Video Area -->
         <div v-else class="w-full h-full relative bg-black flex items-center justify-center">
-          <video 
-            ref="desktopVideoElement"
-            class="max-w-full max-h-full object-contain"
-            autoplay
-            muted
-            playsinline
-            @loadedmetadata="onVideoLoaded"
-          ></video>
-          
-          <!-- Product Detection Overlays -->
-          <ProductDetectionOverlay 
-            :detected-products="detectedProducts"
-            :video-width="desktopVideoElement?.videoWidth || 1280"
-            :video-height="desktopVideoElement?.videoHeight || 720"
-          />
+          <div class="relative max-w-full max-h-full">
+            <video 
+              ref="desktopVideoElement"
+              class="max-w-full max-h-full object-contain"
+              autoplay
+              muted
+              playsinline
+              @loadedmetadata="onVideoLoaded"
+            ></video>
+            
+            <!-- Product Detection Overlays - positioned relative to video element -->
+            <ProductDetectionOverlay 
+              :detected-products="detectedProducts"
+              :video-width="desktopVideoElement?.videoWidth || 1280"
+              :video-height="desktopVideoElement?.videoHeight || 720"
+            />
+          </div>
           
           <!-- Desktop Controls - Top overlay -->
           <div class="absolute top-4 left-4 right-4 flex justify-between items-center">
@@ -442,9 +444,22 @@
 
         <!-- Target Products -->
         <div>
-          <h3 class="text-lg font-semibold mb-4" :class="colors.headerText">Target Products</h3>
+          <button 
+            @click="showTargetProducts = !showTargetProducts"
+            class="flex items-center justify-between w-full text-lg font-semibold mb-4" 
+            :class="colors.headerText"
+          >
+            <span>Target Products</span>
+            <svg 
+              class="w-5 h-5 transition-transform" 
+              :class="showTargetProducts ? 'rotate-180' : ''"
+              fill="none" stroke="currentColor" viewBox="0 0 24 24"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
           
-          <div class="space-y-2">
+          <div v-show="showTargetProducts" class="space-y-2 max-h-40 overflow-y-auto">
             <label v-for="product in targetProducts" :key="product.key" class="flex items-center space-x-3">
               <input 
                 v-model="product.enabled" 
@@ -486,13 +501,6 @@
           <h3 class="text-lg font-semibold mb-4" :class="colors.headerText">Debug Information</h3>
           
           <div class="space-y-3">
-            <div>
-              <label class="block text-sm font-medium mb-2" :class="colors.text">Raw JSON Response</label>
-              <div class="px-3 py-2 border rounded-lg text-xs font-mono bg-gray-50 h-32 overflow-y-auto whitespace-pre-wrap break-words" :class="[colors.border]">
-                {{ lastJsonResponse || 'No response yet' }}
-              </div>
-            </div>
-            
             <div>
               <label class="block text-sm font-medium mb-2" :class="colors.text">Detection Log</label>
               <div class="px-3 py-2 border rounded-lg text-xs h-40 overflow-y-auto" :class="[colors.surface, colors.border, colors.text]">
@@ -563,6 +571,7 @@ const desktopVideoElement = ref(null)
 const isVideoActive = ref(false)
 const activeSource = ref('')
 const showMobileSettings = ref(false)
+const showTargetProducts = ref(false)
 
 // Get current video element based on screen size
 const getCurrentVideoElement = () => {
@@ -582,8 +591,11 @@ const lastResponse = ref('Never')
 // Target products
 const targetProducts = ref([
   { key: 'iphone', name: 'iPhone', enabled: true, color: 'bg-blue-500' },
-  { key: 'hajmola', name: 'Hajmola', enabled: false, color: 'bg-yellow-500' },
-  { key: 'fitbit', name: 'Fitbit Watch', enabled: true, color: 'bg-green-500' }
+  { key: 'hajmola', name: 'Hajmola', enabled: true, color: 'bg-yellow-500' },
+  { key: 'fitbit', name: 'Fitbit Watch', enabled: true, color: 'bg-green-500' },
+  { key: 'macbook', name: 'MacBook', enabled: true, color: 'bg-gray-500' },
+  { key: 'ipad', name: 'iPad', enabled: true, color: 'bg-purple-500' },
+  { key: 'airpods', name: 'AirPods', enabled: true, color: 'bg-white-500' }
 ])
 
 // Media stream

@@ -119,7 +119,6 @@
       :actual-model="actualModel"
       :selected-model="selectedModel"
       :models="models"
-      :last-json-response="lastJsonResponse"
       :detection-logs="detectionLogs"
       :is-waiting-for-response="isWaitingForResponse"
       @video-frame="sendVideoFrame"
@@ -273,9 +272,15 @@ const currentView = ref('chat') // 'chat' or 'scanner'
 
 // Product Detection State
 const detectedProducts = ref([])
-const lastJsonResponse = ref('')
 const detectionLogs = ref([])
 const isWaitingForResponse = ref(false)
+
+// Streaming JSON Buffer System
+const jsonBuffer = ref('')
+const bufferTimeout = ref(null)
+const currentRequestId = ref(null)
+const pendingRequests = ref(new Map())
+const isBuffering = ref(false)
 
 // Model switching state
 const modelSwitchNotification = ref(null)
@@ -309,8 +314,17 @@ const switchToChat = () => {
   features.value.outputMode = 'audio'
   features.value.enableVideo = false
   
-  // Clear detected products
+  // Enhanced cleanup for streaming buffer system
   detectedProducts.value = []
+  jsonBuffer.value = ''
+  isBuffering.value = false
+  if (bufferTimeout.value) {
+    clearTimeout(bufferTimeout.value)
+    bufferTimeout.value = null
+  }
+  currentRequestId.value = null
+  pendingRequests.value.clear()
+  isWaitingForResponse.value = false
   
   // Don't auto-reconnect - let user manually connect if needed
   if (isConnected.value) {
@@ -322,8 +336,9 @@ const switchToScanner = () => {
   console.log('Switching to scanner mode')
   currentView.value = 'scanner'
   
-  // Clear detected products
+  // Clear detected products and JSON buffer
   detectedProducts.value = []
+  clearJsonBuffer()
   
   // Don't auto-connect - let user manually connect with their chosen model
 }
@@ -332,8 +347,9 @@ const switchToScanner = () => {
 const connectScanner = () => {
   console.log('connectScanner called, current connection status:', isConnected.value)
   
-  // Clear detected products
+  // Clear detected products and JSON buffer
   detectedProducts.value = []
+  clearJsonBuffer()
   
   // Configure for scanner mode
   features.value.enableVideo = true
@@ -349,17 +365,11 @@ const connectScanner = () => {
     console.log('Already connected, reconnecting...')
     disconnect()
     setTimeout(() => {
-      connect().then(() => {
-        // Start live detection after connection
-        startLiveDetection(2000) // Every 2 seconds for smooth but efficient detection
-      })
+      connect()
     }, 1000)
   } else {
     console.log('Not connected, connecting...')
-    connect().then(() => {
-      // Start live detection after connection
-      startLiveDetection(2000) // Every 2 seconds for smooth but efficient detection
-    })
+    connect()
   }
 }
 
@@ -463,6 +473,216 @@ const connect = async () => {
   }
 }
 
+// Clear JSON buffer and timeout
+const clearJsonBuffer = () => {
+  jsonBuffer.value = ''
+  if (bufferTimeout.value) {
+    clearTimeout(bufferTimeout.value)
+    bufferTimeout.value = null
+  }
+}
+
+// Check if text contains JSON array indicators
+const containsJsonIndicators = (text) => {
+  const indicators = ['object_name', 'bounding_box', '[', ']', '{', '}']
+  return indicators.some(indicator => text.includes(indicator))
+}
+
+// Try to parse accumulated JSON from buffer
+const tryParseBufferedJson = () => {
+  if (!jsonBuffer.value.trim()) return null
+  
+  const cleaned = cleanJsonText(jsonBuffer.value)
+  if (!cleaned) return null
+  
+  try {
+    const parsed = JSON.parse(cleaned)
+    if (Array.isArray(parsed)) {
+      console.log('🎯 Successfully parsed buffered JSON:', parsed)
+      return parsed
+    }
+  } catch (e) {
+    console.log('🔥 JSON parse failed for buffer:', e.message)
+    console.log('🔥 Buffer content:', jsonBuffer.value)
+  }
+  return null
+}
+
+// Clean JSON text by removing markdown and prefixes
+const cleanJsonText = (text) => {
+  let cleaned = text.trim()
+  
+  // Remove any markdown code blocks (```json, ```, etc.)
+  cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '')
+  
+  // Remove common prefixes LLMs might add
+  cleaned = cleaned.replace(/^(?:here's the json|json response|response):\s*/i, '')
+  cleaned = cleaned.replace(/^(?:result|output|answer):\s*/i, '')
+  
+  // Find JSON array - look for [ ... ] pattern
+  const jsonMatch = cleaned.match(/\[[\s\S]*\]/)
+  if (jsonMatch) {
+    return jsonMatch[0].trim()
+  }
+  
+  // If no array found, try the whole cleaned string
+  if (cleaned.includes('[') && cleaned.includes(']')) {
+    // Try to find a complete JSON structure
+    const startIndex = cleaned.indexOf('[')
+    const endIndex = cleaned.lastIndexOf(']')
+    if (startIndex !== -1 && endIndex !== -1 && endIndex > startIndex) {
+      return cleaned.substring(startIndex, endIndex + 1)
+    }
+  }
+  
+  return null
+}
+
+// Robust JSON extraction function (legacy support)
+const extractJSON = (text) => {
+  return cleanJsonText(text)
+}
+
+// Process streaming JSON fragments for product detection
+const processStreamingJson = (fragment) => {
+  console.log('🔍 Processing fragment:', fragment)
+  
+  // Check if this fragment contains JSON-like content
+  if (!containsJsonIndicators(fragment)) {
+    console.log('🚫 Fragment has no JSON indicators, skipping')
+    return false
+  }
+  
+  // Add fragment to buffer
+  jsonBuffer.value += fragment
+  console.log('📦 Buffer updated, length:', jsonBuffer.value.length)
+  console.log('📦 Current buffer:', jsonBuffer.value)
+  
+  // Try to parse the current buffer
+  const parsed = tryParseBufferedJson()
+  if (parsed) {
+    // Successfully parsed complete JSON
+    console.log('✅ Found complete JSON in buffer!')
+    processDetectedProducts(parsed)
+    clearJsonBuffer()
+    return true
+  }
+  
+  // Set a timeout to clear buffer if no complete JSON is found
+  // This prevents indefinite accumulation of invalid fragments
+  if (bufferTimeout.value) {
+    clearTimeout(bufferTimeout.value)
+  }
+  
+  bufferTimeout.value = setTimeout(() => {
+    console.log('⏰ Buffer timeout - clearing incomplete JSON')
+    console.log('⏰ Incomplete buffer was:', jsonBuffer.value)
+    clearJsonBuffer()
+  }, 5000) // Clear buffer after 5 seconds of inactivity
+  
+  return false
+}
+
+// Process validated detected products
+const processDetectedProducts = (parsedProducts) => {
+  const validProducts = parsedProducts.filter(item => 
+    item && 
+    typeof item === 'object' && 
+    item.object_name && 
+    Array.isArray(item.bounding_box) && 
+    item.bounding_box.length === 4
+  ).map(product => ({
+    ...product,
+    id: `${product.object_name}_${Math.random()}`
+  }))
+  
+  if (validProducts.length > 0) {
+    console.log('🎯 SUCCESS! Detected products:', validProducts)
+    validProducts.forEach(product => {
+      console.log(`🔖 "${product.object_name}" at [${product.bounding_box}]`)
+    })
+    detectedProducts.value = validProducts
+    console.log('📦 detectedProducts.value updated:', detectedProducts.value)
+    
+    const timestamp = new Date().toLocaleTimeString()
+    const logEntry = `${timestamp}: ✅ Detected ${validProducts.length} products`
+    detectionLogs.value.push(logEntry)
+    
+    if (detectionLogs.value.length > 20) {
+      detectionLogs.value = detectionLogs.value.slice(-20)
+    }
+  } else {
+    console.log('⚠️ No valid products found in parsed JSON')
+  }
+}
+
+// Fragment detection and processing for streaming JSON
+const detectJsonFragment = (text) => {
+  const indicators = {
+    hasJsonStart: /^\s*[\[{]/.test(text),
+    hasJsonEnd: /[\]\}]\s*$/.test(text),
+    hasJsonContent: /(?:object_name|bounding_box|[:\[\]{},"])/.test(text),
+    hasMarkdown: /```(?:json)?/.test(text),
+    isError: /(?:error|failed|cannot|unable|privacy|refuse)/i.test(text)
+  }
+  return indicators
+}
+
+const processJsonFragment = (fragment) => {
+  if (!fragment || fragment.trim() === '') return false
+  
+  const fragmentInfo = detectJsonFragment(fragment)
+  console.log('🔍 Processing fragment:', fragment.substring(0, 100) + (fragment.length > 100 ? '...' : ''))
+  
+  // Skip obvious error responses unless we're already buffering
+  if (fragmentInfo.isError && !isBuffering.value) {
+    console.log('❌ Skipping error fragment')
+    return false
+  }
+  
+  // Start buffering on JSON indicators or if already buffering
+  if (fragmentInfo.hasJsonContent || isBuffering.value || fragmentInfo.hasJsonStart) {
+    if (!isBuffering.value) {
+      console.log('🚀 Starting JSON fragment buffering')
+      jsonBuffer.value = ''
+      isBuffering.value = true
+    }
+    
+    // Add fragment to buffer
+    jsonBuffer.value += fragment
+    console.log(`📦 Buffer updated: ${jsonBuffer.value.length} chars`)
+    
+    // Try parsing if we have potential complete JSON
+    if ((fragmentInfo.hasJsonEnd || jsonBuffer.value.includes(']}')) && jsonBuffer.value.includes('"object_name"')) {
+      console.log('🎯 Attempting to parse accumulated buffer')
+      const parsed = tryParseBufferedJson()
+      if (parsed && parsed.length > 0) {
+        console.log('🎯 SUCCESS! Processing parsed products:', parsed)
+        processDetectedProducts(parsed)
+        jsonBuffer.value = ''
+        isBuffering.value = false
+        return true
+      }
+    }
+    
+    // Reset buffer timeout for active accumulation
+    if (bufferTimeout.value) {
+      clearTimeout(bufferTimeout.value)
+    }
+    
+    bufferTimeout.value = setTimeout(() => {
+      console.log('⏰ Fragment buffer timeout - clearing incomplete JSON')
+      console.log('📝 Incomplete buffer was:', jsonBuffer.value.substring(0, 200) + '...')
+      jsonBuffer.value = ''
+      isBuffering.value = false
+    }, 4000) // Shorter timeout for active buffering
+    
+    return false
+  }
+  
+  return false
+}
+
 // Handle incoming messages
 const handleMessage = (data) => {
   switch (data.type) {
@@ -542,9 +762,10 @@ const handleMessage = (data) => {
         inputTranscription.value = ''
       }
       
-      // In scanner mode, mark as ready for next detection
+      // In scanner mode, mark as ready for next detection and clear buffer
       if (currentView.value === 'scanner') {
         isWaitingForResponse.value = false
+        clearJsonBuffer() // Clear any incomplete JSON from previous response
       }
       break
       
@@ -557,78 +778,10 @@ const handleMessage = (data) => {
       // Clear output transcription when generation is complete
       outputTranscription.value = ''
       
-      // In scanner mode, allow next detection request
+      // In scanner mode, allow next detection request and clear buffer
       if (currentView.value === 'scanner') {
         isWaitingForResponse.value = false
-        
-        // Try to parse the accumulated JSON response
-        if (lastJsonResponse.value) {
-          try {
-            // Robust JSON extraction function
-            const extractJSON = (text) => {
-              let cleaned = text.trim()
-              
-              // Remove any markdown code blocks (```json, ```, etc.)
-              cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '')
-              
-              // Remove common prefixes LLMs might add
-              cleaned = cleaned.replace(/^(?:here's the json|json response|response):\s*/i, '')
-              cleaned = cleaned.replace(/^(?:result|output|answer):\s*/i, '')
-              
-              // Find JSON array - look for [ ... ] pattern
-              const jsonMatch = cleaned.match(/\[[\s\S]*\]/)
-              if (jsonMatch) {
-                return jsonMatch[0].trim()
-              }
-              
-              // If no array found, try the whole cleaned string
-              if (cleaned.startsWith('[') && cleaned.endsWith(']')) {
-                return cleaned
-              }
-              
-              // Last resort: look for anything that looks like JSON between any characters
-              const relaxedMatch = cleaned.match(/(\[[\s\S]*?\])/g)
-              if (relaxedMatch && relaxedMatch.length > 0) {
-                return relaxedMatch[relaxedMatch.length - 1] // Take the last/most complete one
-              }
-              
-              return null
-            }
-            
-            const jsonStr = extractJSON(lastJsonResponse.value)
-            
-            if (jsonStr) {
-              const parsedProducts = JSON.parse(jsonStr)
-              
-              if (Array.isArray(parsedProducts)) {
-                // Add IDs and send to product detection handler
-                const validProducts = parsedProducts.filter(product => 
-                  product && 
-                  product.object_name && 
-                  product.bounding_box && 
-                  Array.isArray(product.bounding_box) && 
-                  product.bounding_box.length === 4
-                ).map(product => ({
-                  ...product,
-                  id: `${product.object_name}_${Math.random()}`
-                }))
-                
-                // Update detected products
-                detectedProducts.value = validProducts
-                
-                const timestamp = new Date().toLocaleTimeString()
-                const logEntry = `${timestamp}: Detected ${validProducts.length} products`
-                detectionLogs.value.push(logEntry)
-                
-                if (detectionLogs.value.length > 20) {
-                  detectionLogs.value = detectionLogs.value.slice(-20)
-                }
-              }
-            }
-          } catch (e) {
-            console.log('JSON parse error:', e)
-          }
-        }
+        clearJsonBuffer() // Clear any incomplete JSON from previous response
       }
       break
       
@@ -652,18 +805,23 @@ const handleMessage = (data) => {
       break
       
     case 'text':
-      // Capture raw JSON responses for debugging in scanner mode
+      // Process streaming JSON responses in scanner mode with buffering
       if (currentView.value === 'scanner') {
-        // Accumulate streaming JSON response
-        lastJsonResponse.value += data.content || ''
+        console.log('🔍 Scanner received text fragment:', data.content)
         
-        const timestamp = new Date().toLocaleTimeString()
-        const logEntry = `${timestamp}: Raw response: ${data.content?.substring(0, 50) || 'empty'}...`
-        detectionLogs.value.push(logEntry)
-        
-        // Keep only last 10 logs
-        if (detectionLogs.value.length > 10) {
-          detectionLogs.value = detectionLogs.value.slice(-10)
+        if (data.content && data.content.trim()) {
+          // Use streaming JSON fragment processor
+          const wasProcessed = processJsonFragment(data.content.trim())
+          
+          // Log the raw fragment for debugging
+          const timestamp = new Date().toLocaleTimeString()
+          const logEntry = `${timestamp}: Fragment: "${data.content.substring(0, 50)}${data.content.length > 50 ? '...' : ''}"`
+          detectionLogs.value.push(logEntry)
+          
+          // Keep only last 20 logs
+          if (detectionLogs.value.length > 20) {
+            detectionLogs.value = detectionLogs.value.slice(-20)
+          }
         }
       } else {
         addMessage('assistant', data.content)
@@ -686,7 +844,17 @@ const disconnect = () => {
   actualModel.value = selectedModel.value // Reset to selected model
   modelSwitchNotification.value = null // Clear any notifications
   detectedProducts.value = [] // Clear detected products
-  stopLiveDetection() // Stop live detection
+  
+  // Enhanced cleanup for streaming buffer system
+  jsonBuffer.value = ''
+  isBuffering.value = false
+  if (bufferTimeout.value) {
+    clearTimeout(bufferTimeout.value)
+    bufferTimeout.value = null
+  }
+  currentRequestId.value = null
+  pendingRequests.value.clear()
+  
   stopRecording()
 }
 
@@ -758,9 +926,11 @@ const toggleMute = () => {
   }
 }
 
-// Ultra-efficient live detection system - no queues, just live intervals
+// Live detection system with request expiry for truly live behavior
 let detectionIntervalId = null
 let lastDetectionFrame = null
+let lastRequestTime = 0
+const REQUEST_EXPIRY_MS = 2000 // 2 second expiry for requests
 
 // Send video frame - just store latest frame, detection happens on interval
 const sendVideoFrame = (frameData) => {
@@ -786,6 +956,15 @@ const startLiveDetection = (intervalMs = 2000) => {
   console.log(`Starting live detection every ${intervalMs}ms`)
   
   detectionIntervalId = setInterval(() => {
+    const now = Date.now()
+    
+    // Check if previous request has expired (older than 2 seconds)
+    if (isWaitingForResponse.value && (now - lastRequestTime) > REQUEST_EXPIRY_MS) {
+      console.log('🕒 Request expired after 2s, allowing new request')
+      isWaitingForResponse.value = false
+      lastRequestTime = 0
+    }
+    
     // Only send detection if we have a frame and not currently waiting
     if (lastDetectionFrame && !isWaitingForResponse.value && currentView.value === 'scanner') {
       sendDetectionRequest(lastDetectionFrame)
@@ -806,15 +985,15 @@ const stopLiveDetection = () => {
 const sendDetectionRequest = (frameData) => {
   if (ws.value && ws.value.readyState === WebSocket.OPEN && frameData) {
     isWaitingForResponse.value = true
+    lastRequestTime = Date.now() // Track request timing for expiry
     
     // Clear previous JSON response for new detection
-    lastJsonResponse.value = ''
     
     ws.value.send(JSON.stringify({
       type: 'video',
       data: frameData.data,
-      mimeType: frameData.mimeType,
-      prompt: 'Analyze this frame and respond ONLY with JSON array: [{"object_name":"product","bounding_box":[top,left,bottom,right]}]. No other text.'
+      mimeType: frameData.mimeType
+      // No prompt - let backend use its constrained PRODUCT_DETECTION_PROMPT
     }))
     
     const timestamp = new Date().toLocaleTimeString()
@@ -856,6 +1035,7 @@ const addMessage = (type, content, finalized = true) => {
 // Cleanup
 onUnmounted(() => {
   stopLiveDetection()
+  clearJsonBuffer()
   disconnect()
 })
 
