@@ -596,13 +596,15 @@ const processDetectedProducts = (parsedProducts) => {
     id: `${product.object_name}_${Math.random()}`
   }))
   
+  // Always update detectedProducts - either with valid products or empty array
+  detectedProducts.value = validProducts
+  console.log('📦 detectedProducts.value updated:', detectedProducts.value)
+
   if (validProducts.length > 0) {
     console.log('🎯 SUCCESS! Detected products:', validProducts)
     validProducts.forEach(product => {
       console.log(`🔖 "${product.object_name}" at [${product.bounding_box}]`)
     })
-    detectedProducts.value = validProducts
-    console.log('📦 detectedProducts.value updated:', detectedProducts.value)
     
     const timestamp = new Date().toLocaleTimeString()
     const logEntry = `${timestamp}: ✅ Detected ${validProducts.length} products`
@@ -612,7 +614,14 @@ const processDetectedProducts = (parsedProducts) => {
       detectionLogs.value = detectionLogs.value.slice(-20)
     }
   } else {
-    console.log('⚠️ No valid products found in parsed JSON')
+    console.log('🧹 No products detected - clearing previous detections')
+    const timestamp = new Date().toLocaleTimeString()
+    const logEntry = `${timestamp}: 🧹 No products found - cleared detections`
+    detectionLogs.value.push(logEntry)
+    
+    if (detectionLogs.value.length > 20) {
+      detectionLogs.value = detectionLogs.value.slice(-20)
+    }
   }
 }
 
@@ -732,6 +741,28 @@ const handleMessage = (data) => {
     case 'outputTranscription':
       outputTranscription.value = data.text
       if (data.text && data.text.trim().length > 0) {
+        // Check if this is a "no products detected" response in scanner mode
+        if (currentView.value === 'scanner' && (
+          data.text.trim() === '[]' ||
+          data.text.includes('[]') || 
+          data.text.toLowerCase().includes('no products') ||
+          data.text.toLowerCase().includes('no items') ||
+          data.text.toLowerCase().includes('nothing detected') ||
+          data.text.toLowerCase().includes('no commercial products')
+        )) {
+          console.log('🧹 Detected "no products" response, clearing detections')
+          detectedProducts.value = []
+          isWaitingForResponse.value = false
+          
+          const timestamp = new Date().toLocaleTimeString()
+          const logEntry = `${timestamp}: 🧹 Text response: No products found`
+          detectionLogs.value.push(logEntry)
+          
+          if (detectionLogs.value.length > 20) {
+            detectionLogs.value = detectionLogs.value.slice(-20)
+          }
+        }
+        
         // Find the last assistant message
         const lastAssistantMsg = messages.value.filter(m => m.type === 'assistant').pop()
         
