@@ -495,6 +495,15 @@ const tryParseBufferedJson = () => {
   const cleaned = cleanJsonText(jsonBuffer.value)
   if (!cleaned) return null
   
+  // Handle explicit empty array case
+  if (cleaned.trim() === '[]') {
+    console.log('🧹 Found empty array [], clearing detections')
+    return []
+  }
+  
+  // Debug: Log what we're trying to parse
+  console.log('🔍 Trying to parse cleaned JSON:', cleaned)
+  
   try {
     const parsed = JSON.parse(cleaned)
     if (Array.isArray(parsed)) {
@@ -518,6 +527,9 @@ const cleanJsonText = (text) => {
   // Remove common prefixes LLMs might add
   cleaned = cleaned.replace(/^(?:here's the json|json response|response):\s*/i, '')
   cleaned = cleaned.replace(/^(?:result|output|answer):\s*/i, '')
+  
+  // Handle the specific backend format: "json\n[]"
+  cleaned = cleaned.replace(/^json\s*\n?/i, '')
   
   // Find JSON array - look for [ ... ] pattern
   const jsonMatch = cleaned.match(/\[[\s\S]*\]/)
@@ -745,17 +757,30 @@ const handleMessage = (data) => {
         if (currentView.value === 'scanner' && (
           data.text.trim() === '[]' ||
           data.text.includes('[]') || 
+          data.text.includes('json\n[]') ||
+          data.text.includes('```json\n[]') ||
           data.text.toLowerCase().includes('no products') ||
           data.text.toLowerCase().includes('no items') ||
           data.text.toLowerCase().includes('nothing detected') ||
-          data.text.toLowerCase().includes('no commercial products')
+          data.text.toLowerCase().includes('no commercial products') ||
+          data.text.toLowerCase().includes('empty array') ||
+          data.text.toLowerCase().includes('none detected') ||
+          data.text.toLowerCase().includes('no matches')
         )) {
-          console.log('🧹 Detected "no products" response, clearing detections')
+          console.log('🧹 Detected "no products" response, FORCE clearing detections')
           detectedProducts.value = []
           isWaitingForResponse.value = false
           
+          // Force clear any lingering buffer data
+          jsonBuffer.value = ''
+          isBuffering.value = false
+          if (bufferTimeout.value) {
+            clearTimeout(bufferTimeout.value)
+            bufferTimeout.value = null
+          }
+          
           const timestamp = new Date().toLocaleTimeString()
-          const logEntry = `${timestamp}: 🧹 Text response: No products found`
+          const logEntry = `${timestamp}: 🧹 FORCE CLEAR: No products found`
           detectionLogs.value.push(logEntry)
           
           if (detectionLogs.value.length > 20) {
