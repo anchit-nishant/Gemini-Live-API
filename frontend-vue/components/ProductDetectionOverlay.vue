@@ -231,6 +231,22 @@ const productOffers = {
     originalPrice: 999,
     salePrice: 879,
     validUntil: '2024-12-31'
+  },
+  'logitech mouse': {
+    title: 'Logitech MX Master 3S',
+    discount: 25,
+    description: 'Advanced wireless mouse with precision tracking and ergonomic design.',
+    originalPrice: 99,
+    salePrice: 74,
+    validUntil: '2024-12-31'
+  },
+  'whiteboard duster': {
+    title: 'Premium Whiteboard Eraser',
+    discount: 15,
+    description: 'High-quality whiteboard duster for clean, streak-free erasing.',
+    originalPrice: 12,
+    salePrice: 10,
+    validUntil: '2024-12-31'
   }
 }
 

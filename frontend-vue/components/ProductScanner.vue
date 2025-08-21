@@ -595,7 +595,9 @@ const targetProducts = ref([
   { key: 'fitbit', name: 'Fitbit Watch', enabled: true, color: 'bg-green-500' },
   { key: 'macbook', name: 'MacBook', enabled: true, color: 'bg-gray-500' },
   { key: 'ipad', name: 'iPad', enabled: true, color: 'bg-purple-500' },
-  { key: 'airpods', name: 'AirPods', enabled: true, color: 'bg-white-500' }
+  { key: 'airpods', name: 'AirPods', enabled: true, color: 'bg-white-500' },
+  { key: 'logitech mouse', name: 'Logitech Mouse', enabled: true, color: 'bg-red-500' },
+  { key: 'whiteboard duster', name: 'Whiteboard Duster', enabled: true, color: 'bg-orange-500' }
 ])
 
 // Media stream

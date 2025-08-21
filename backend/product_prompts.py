@@ -17,6 +17,8 @@ Supported products:
 - "MacBook" (Apple laptops)
 - "AirPods" (Apple earbuds)
 - "Fitbit" (fitness trackers/smartwatches)
+- "Logitech Mouse" (computer mice, wireless/wired)
+- "Whiteboard Duster" (whiteboard erasers/cleaners)
 
 Required JSON format with MINIMAL tight bounding boxes:
 [{"object_name": "ProductName", "bounding_box": [y_min, x_min, y_max, x_max]}]
@@ -140,6 +142,22 @@ PRODUCT_OFFERS = {
         'originalPrice': 999,
         'salePrice': 879,
         'validUntil': '2024-12-31'
+    },
+    'logitech mouse': {
+        'title': 'Logitech MX Master 3S',
+        'discount': 25,
+        'description': 'Advanced wireless mouse with precision tracking and ergonomic design.',
+        'originalPrice': 99,
+        'salePrice': 74,
+        'validUntil': '2024-12-31'
+    },
+    'whiteboard duster': {
+        'title': 'Premium Whiteboard Eraser',
+        'discount': 15,
+        'description': 'High-quality whiteboard duster for clean, streak-free erasing.',
+        'originalPrice': 12,
+        'salePrice': 10,
+        'validUntil': '2024-12-31'
     }
 }
 
@@ -157,7 +175,9 @@ PRODUCT_KEYWORDS = {
     'smartwatch': ['smartwatch', 'watch', 'wearable', 'fitness tracker'],
     'smartphone': ['smartphone', 'phone', 'mobile'],
     'tablet': ['tablet', 'pad', 'computer'],
-    'laptop': ['laptop', 'computer', 'notebook']
+    'laptop': ['laptop', 'computer', 'notebook'],
+    'logitech mouse': ['logitech', 'mouse', 'computer mouse', 'wireless mouse', 'mx master', 'pointer'],
+    'whiteboard duster': ['whiteboard duster', 'eraser', 'whiteboard eraser', 'board cleaner', 'duster', 'marker eraser']
 }
 
 def get_product_offer(product_name):
