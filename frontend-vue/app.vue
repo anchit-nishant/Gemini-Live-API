@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-gradient-to-br" :class="colors.background">
     <!-- Global Navigation Header - Always Visible -->
-    <header class="relative z-50 bg-white/90 backdrop-blur-sm border-b p-4" :class="colors.border">
+    <header class="relative z-50 backdrop-blur-sm border-b p-4" :class="[colors.surface, colors.border]">
       <div class="flex justify-between items-center max-w-7xl mx-auto">
         <div class="flex items-center space-x-3">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center flex-shrink-0" :class="colors.primary">
@@ -521,6 +521,11 @@ const tryParseBufferedJson = () => {
 const cleanJsonText = (text) => {
   let cleaned = text.trim()
   
+  // Remove conversational text that model adds
+  cleaned = cleaned.replace(/^I detected.*?(?=\[|```)/is, '')
+  cleaned = cleaned.replace(/^Here's.*?(?=\[|```)/is, '')
+  cleaned = cleaned.replace(/^Looking at.*?(?=\[|```)/is, '')
+  
   // Remove any markdown code blocks (```json, ```, etc.)
   cleaned = cleaned.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '')
   
@@ -639,12 +644,20 @@ const processDetectedProducts = (parsedProducts) => {
 
 // Fragment detection and processing for streaming JSON
 const detectJsonFragment = (text) => {
+  // Count brackets to determine if JSON is complete
+  const openBrackets = (text.match(/\[/g) || []).length
+  const closeBrackets = (text.match(/\]/g) || []).length
+  const openBraces = (text.match(/\{/g) || []).length
+  const closeBraces = (text.match(/\}/g) || []).length
+  
   const indicators = {
-    hasJsonStart: /^\s*[\[{]/.test(text),
-    hasJsonEnd: /[\]\}]\s*$/.test(text),
+    hasJsonStart: /^\s*[\[{]/.test(text) || text.includes('[') || text.includes('{'),
+    hasJsonEnd: /[\]\}]\s*$/.test(text) || text.includes(']') || text.includes('}'),
     hasJsonContent: /(?:object_name|bounding_box|[:\[\]{},"])/.test(text),
     hasMarkdown: /```(?:json)?/.test(text),
-    isError: /(?:error|failed|cannot|unable|privacy|refuse)/i.test(text)
+    isError: /(?:error|failed|cannot|unable|privacy|refuse)/i.test(text),
+    isBalanced: openBrackets === closeBrackets && openBraces === closeBraces,
+    isCompleteArray: openBrackets > 0 && openBrackets === closeBrackets && openBraces === closeBraces
   }
   return indicators
 }
@@ -673,11 +686,12 @@ const processJsonFragment = (fragment) => {
     jsonBuffer.value += fragment
     console.log(`📦 Buffer updated: ${jsonBuffer.value.length} chars`)
     
-    // Try parsing if we have potential complete JSON
-    if ((fragmentInfo.hasJsonEnd || jsonBuffer.value.includes(']}')) && jsonBuffer.value.includes('"object_name"')) {
-      console.log('🎯 Attempting to parse accumulated buffer')
+    // Try parsing if we have balanced JSON structure
+    const bufferInfo = detectJsonFragment(jsonBuffer.value)
+    if (bufferInfo.isCompleteArray || (fragmentInfo.hasJsonEnd && bufferInfo.isBalanced)) {
+      console.log('🎯 Attempting to parse accumulated buffer (balanced JSON detected)')
       const parsed = tryParseBufferedJson()
-      if (parsed && parsed.length > 0) {
+      if (parsed !== null) { // Allow empty arrays (parsed = [])
         console.log('🎯 SUCCESS! Processing parsed products:', parsed)
         processDetectedProducts(parsed)
         jsonBuffer.value = ''
@@ -765,7 +779,11 @@ const handleMessage = (data) => {
           data.text.toLowerCase().includes('no commercial products') ||
           data.text.toLowerCase().includes('empty array') ||
           data.text.toLowerCase().includes('none detected') ||
-          data.text.toLowerCase().includes('no matches')
+          data.text.toLowerCase().includes('no matches') ||
+          data.text.toLowerCase().includes("didn't detect any") ||
+          data.text.toLowerCase().includes("did not detect any") ||
+          data.text.toLowerCase().includes("couldn't find any") ||
+          data.text.toLowerCase().includes("could not find any")
         )) {
           console.log('🧹 Detected "no products" response, FORCE clearing detections')
           detectedProducts.value = []
@@ -986,7 +1004,7 @@ const toggleMute = () => {
 let detectionIntervalId = null
 let lastDetectionFrame = null
 let lastRequestTime = 0
-const REQUEST_EXPIRY_MS = 2000 // 2 second expiry for requests
+const REQUEST_EXPIRY_MS = 3500 // 3.5 second expiry for requests (increased to reduce interrupts)
 
 // Send video frame - just store latest frame, detection happens on interval
 const sendVideoFrame = (frameData) => {
@@ -1014,9 +1032,9 @@ const startLiveDetection = (intervalMs = 2000) => {
   detectionIntervalId = setInterval(() => {
     const now = Date.now()
     
-    // Check if previous request has expired (older than 2 seconds)
+    // Check if previous request has expired (older than 3.5 seconds)
     if (isWaitingForResponse.value && (now - lastRequestTime) > REQUEST_EXPIRY_MS) {
-      console.log('🕒 Request expired after 2s, allowing new request')
+      console.log('🕒 Request expired after 3.5s, allowing new request')
       isWaitingForResponse.value = false
       lastRequestTime = 0
     }

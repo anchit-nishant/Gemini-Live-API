@@ -41,10 +41,10 @@
       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 pointer-events-auto"
       @click="closeOfferDetails"
     >
-      <div class="bg-white rounded-xl p-6 max-w-sm mx-4 shadow-2xl" @click.stop>
+      <div class="rounded-xl p-6 max-w-sm mx-4 shadow-2xl border" :class="[colors.surface, colors.border]" @click.stop>
         <div class="flex justify-between items-start mb-4">
-          <h3 class="text-lg font-bold text-gray-900">{{ selectedOffer.title }}</h3>
-          <button @click="closeOfferDetails" class="text-gray-500 hover:text-gray-700">
+          <h3 class="text-lg font-bold" :class="colors.headerText">{{ selectedOffer.title }}</h3>
+          <button @click="closeOfferDetails" class="hover:opacity-70 transition-opacity" :class="colors.textMuted">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -57,9 +57,9 @@
             <div class="text-sm">Limited Time Offer</div>
           </div>
           
-          <p class="text-gray-600">{{ selectedOffer.description }}</p>
+          <p :class="colors.textSecondary">{{ selectedOffer.description }}</p>
           
-          <div class="text-sm text-gray-500">
+          <div class="text-sm" :class="colors.textMuted">
             <div>Original Price: <span class="line-through">${{ selectedOffer.originalPrice }}</span></div>
             <div class="text-lg font-bold text-green-600">Sale Price: ${{ selectedOffer.salePrice }}</div>
           </div>
@@ -77,10 +77,10 @@
     </div>
 
     <!-- Detection Status -->
-    <div class="absolute top-4 left-4 bg-black bg-opacity-70 text-white px-3 py-2 rounded-lg">
+    <div class="absolute top-4 left-4 backdrop-blur-sm px-3 py-2 rounded-lg border" :class="[colors.surface, colors.border]">
       <div class="flex items-center space-x-2">
         <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-        <span class="text-sm">{{ detectedProducts.length }} product(s) detected</span>
+        <span class="text-sm" :class="colors.text">{{ detectedProducts.length }} product(s) detected</span>
       </div>
     </div>
   </div>
@@ -88,6 +88,10 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { useTheme } from '../composables/useTheme'
+
+// Theme
+const { colors } = useTheme()
 
 const props = defineProps({
   detectedProducts: {
@@ -240,14 +244,6 @@ const productOffers = {
     salePrice: 74,
     validUntil: '2024-12-31'
   },
-  'whiteboard duster': {
-    title: 'Premium Whiteboard Eraser',
-    discount: 15,
-    description: 'High-quality whiteboard duster for clean, streak-free erasing.',
-    originalPrice: 12,
-    salePrice: 10,
-    validUntil: '2024-12-31'
-  }
 }
 
 const getBoundingBoxStyle = (boundingBox) => {

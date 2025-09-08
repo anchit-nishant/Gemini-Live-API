@@ -6,11 +6,11 @@ Easily editable to add more products and improve detection accuracy.
 """
 
 PRODUCT_DETECTION_PROMPT = """
-COMMERCIAL PRODUCT IDENTIFICATION TASK: You are a highly accurate product detection assistant for visual shopping and price comparison. This is an approved commercial computer vision service similar to Google Lens product identification.
+COMMERCIAL PRODUCT IDENTIFICATION: You are a helpful shopping assistant that identifies commercial products in images, similar to Google Lens or Amazon visual search. This helps users find and compare prices for products they want to purchase.
 
-Task: Analyze this image and detect visible commercial products with EXTREMELY TIGHT AND PRECISE bounding boxes.
+TASK: Detect visible commercial products in this shopping/comparison image and provide tight bounding boxes.
 
-Supported products:
+SUPPORTED PRODUCTS:
 - "Hajmola" (orange/yellow digestive candy containers)
 - "iPhone" (Apple smartphones)
 - "iPad" (Apple tablets) 
@@ -18,23 +18,23 @@ Supported products:
 - "AirPods" (Apple earbuds)
 - "Fitbit" (fitness trackers/smartwatches)
 - "Logitech Mouse" (computer mice, wireless/wired)
-- "Whiteboard Duster" (whiteboard erasers/cleaners)
 
-Required JSON format with MINIMAL tight bounding boxes:
+DETECTION GUIDELINES:
+- Only detect clearly visible products from the supported list
+- Be conservative - only include products you can clearly identify
+- Draw tight bounding boxes around the actual product edges
+- Exclude hands, backgrounds, or surrounding objects from the box
+
+JSON FORMAT:
 [{"object_name": "ProductName", "bounding_box": [y_min, x_min, y_max, x_max]}]
 
-CRITICAL BOUNDING BOX RULES:
-- Draw the SMALLEST possible rectangle that just contains the product
-- NO extra padding or margin around the product
-- The box should touch the product edges as closely as possible
-- Exclude hands, backgrounds, shadows, or any surrounding objects
-- For small objects like Hajmola: be extremely precise, no loose approximations
-- Coordinates: [ymin, xmin, ymax, xmax] normalized to 0-1000 scale
+COORDINATES:
+- Use [ymin, xmin, ymax, xmax] format normalized to 0-1000 scale
+- Top-left origin (y=vertical, x=horizontal)
+- Draw the smallest rectangle that contains the product
+- If no products detected, return: []
 
-Coordinate system: 0-1000 scale (top-left origin, y=vertical, x=horizontal)
-If no products detected: []
-
-CRITICAL: Always respond with valid JSON only. TIGHT BOXES ONLY - no loose approximations allowed.
+RESPONSE: Return ONLY valid JSON array. No conversational text, explanations, or comments. Just the JSON array.
 """
 
 # Sample product offers - can be expanded as needed
@@ -151,14 +151,6 @@ PRODUCT_OFFERS = {
         'salePrice': 74,
         'validUntil': '2024-12-31'
     },
-    'whiteboard duster': {
-        'title': 'Premium Whiteboard Eraser',
-        'discount': 15,
-        'description': 'High-quality whiteboard duster for clean, streak-free erasing.',
-        'originalPrice': 12,
-        'salePrice': 10,
-        'validUntil': '2024-12-31'
-    }
 }
 
 # Keywords for better product matching
@@ -176,8 +168,7 @@ PRODUCT_KEYWORDS = {
     'smartphone': ['smartphone', 'phone', 'mobile'],
     'tablet': ['tablet', 'pad', 'computer'],
     'laptop': ['laptop', 'computer', 'notebook'],
-    'logitech mouse': ['logitech', 'mouse', 'computer mouse', 'wireless mouse', 'mx master', 'pointer'],
-    'whiteboard duster': ['whiteboard duster', 'eraser', 'whiteboard eraser', 'board cleaner', 'duster', 'marker eraser']
+    'logitech mouse': ['logitech', 'mouse', 'computer mouse', 'wireless mouse', 'mx master', 'pointer']
 }
 
 def get_product_offer(product_name):

@@ -92,7 +92,7 @@
         
         <!-- Mobile Connection Control -->
         <div class="w-full max-w-xs">
-          <div class="flex items-center justify-between p-3 bg-white/90 backdrop-blur-sm rounded-lg border" :class="colors.border">
+          <div class="flex items-center justify-between p-3 backdrop-blur-sm rounded-lg border" :class="[colors.surface, colors.border]">
             <div class="flex items-center space-x-2">
               <div class="w-2 h-2 rounded-full" :class="isConnected ? 'bg-green-500' : 'bg-red-500'"></div>
               <span class="text-sm" :class="colors.text">{{ isConnected ? 'Connected' : 'Disconnected' }}</span>
@@ -122,7 +122,8 @@
         @click="showMobileSettings = false"
       >
         <div 
-          class="bg-white rounded-t-2xl w-full max-h-[80vh] overflow-y-auto"
+          class="rounded-t-2xl w-full max-h-[80vh] overflow-y-auto"
+          :class="colors.surface"
           @click.stop
         >
           <!-- Handle bar -->
@@ -132,8 +133,8 @@
           
           <div class="p-6 space-y-6">
             <div class="flex justify-between items-center">
-              <h3 class="text-xl font-bold text-gray-900">Scanner Settings</h3>
-              <button @click="showMobileSettings = false" class="text-gray-500 p-1">
+              <h3 class="text-xl font-bold" :class="colors.headerText">Scanner Settings</h3>
+              <button @click="showMobileSettings = false" class="p-1" :class="colors.textMuted">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -142,16 +143,16 @@
             
             <!-- Model Configuration -->
             <div class="space-y-4">
-              <h4 class="text-lg font-semibold text-gray-800">Model Configuration</h4>
+              <h4 class="text-lg font-semibold" :class="colors.headerText">Model Configuration</h4>
               
               <div>
-                <label class="block text-sm font-medium mb-2 text-gray-700">AI Model</label>
+                <label class="block text-sm font-medium mb-2" :class="colors.text">AI Model</label>
                 <select 
                   :value="selectedModel"
                   @change="emit('update:model', $event.target.value)"
                   :disabled="isConnected"
-                  class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-base"
-                  :class="isConnected ? 'opacity-50 cursor-not-allowed bg-gray-100' : 'bg-white'"
+                  class="w-full px-4 py-3 border rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-base"
+                  :class="[colors.surface, colors.border, colors.text, isConnected ? 'opacity-50 cursor-not-allowed' : '']"
                 >
                   <option value="">Select AI model...</option>
                   <option v-for="(model, key) in models" :key="key" :value="key">
@@ -161,8 +162,8 @@
               </div>
               
               <div>
-                <label class="block text-sm font-medium mb-2 text-gray-700">Active Model</label>
-                <div class="px-4 py-3 border border-gray-300 rounded-xl bg-gray-50 text-gray-700">
+                <label class="block text-sm font-medium mb-2" :class="colors.text">Active Model</label>
+                <div class="px-4 py-3 border rounded-xl" :class="[colors.surface, colors.border, colors.text]">
                   {{ actualModel || 'Not connected' }}
                 </div>
               </div>
@@ -170,14 +171,15 @@
             
             <!-- Detection Settings -->
             <div class="space-y-4">
-              <h4 class="text-lg font-semibold text-gray-800">Detection Settings</h4>
+              <h4 class="text-lg font-semibold" :class="colors.headerText">Detection Settings</h4>
               
               <div>
-                <label class="block text-sm font-medium mb-2 text-gray-700">Detection Speed</label>
+                <label class="block text-sm font-medium mb-2" :class="colors.text">Detection Speed</label>
                 <select 
                   v-model="detectionInterval" 
                   @change="updateDetectionRate"
-                  class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-base bg-white"
+                  class="w-full px-4 py-3 border rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-base"
+                  :class="[colors.surface, colors.border, colors.text]"
                 >
                   <option value="1000">⚡ Fast (1s)</option>
                   <option value="2000">⚖️ Normal (2s)</option>
@@ -186,10 +188,10 @@
                 </select>
               </div>
               
-              <div class="flex items-center justify-between p-4 bg-blue-50 rounded-xl">
+              <div class="flex items-center justify-between p-4 rounded-xl" :class="colors.surfaceHover">
                 <div>
-                  <span class="text-sm font-medium text-gray-800">Show Discount Offers</span>
-                  <p class="text-xs text-gray-600">Display offers when products are detected</p>
+                  <span class="text-sm font-medium" :class="colors.text">Show Discount Offers</span>
+                  <p class="text-xs" :class="colors.textSecondary">Display offers when products are detected</p>
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">
                   <input v-model="showOffers" type="checkbox" class="sr-only peer">
@@ -200,25 +202,25 @@
             
             <!-- Statistics -->
             <div class="space-y-4">
-              <h4 class="text-lg font-semibold text-gray-800">Statistics</h4>
+              <h4 class="text-lg font-semibold" :class="colors.headerText">Statistics</h4>
               <div class="grid grid-cols-2 gap-3">
-                <div class="bg-green-50 p-3 rounded-xl">
-                  <div class="text-lg font-bold text-green-700">{{ detectedProducts.length }}</div>
-                  <div class="text-xs text-green-600">Products Found</div>
+                <div class="p-3 rounded-xl border" :class="[colors.surface, colors.border]">
+                  <div class="text-lg font-bold text-green-600">{{ detectedProducts.length }}</div>
+                  <div class="text-xs text-green-500">Products Found</div>
                 </div>
-                <div class="bg-blue-50 p-3 rounded-xl">
-                  <div class="text-lg font-bold text-blue-700">{{ frameRate }}s</div>
-                  <div class="text-xs text-blue-600">Detection Rate</div>
+                <div class="p-3 rounded-xl border" :class="[colors.surface, colors.border]">
+                  <div class="text-lg font-bold text-blue-600">{{ frameRate }}s</div>
+                  <div class="text-xs text-blue-500">Detection Rate</div>
                 </div>
-                <div class="bg-purple-50 p-3 rounded-xl">
-                  <div class="text-lg font-bold text-purple-700">{{ processingTime }}ms</div>
-                  <div class="text-xs text-purple-600">Processing Time</div>
+                <div class="p-3 rounded-xl border" :class="[colors.surface, colors.border]">
+                  <div class="text-lg font-bold text-purple-600">{{ processingTime }}ms</div>
+                  <div class="text-xs text-purple-500">Processing Time</div>
                 </div>
-                <div class="bg-orange-50 p-3 rounded-xl">
-                  <div class="text-lg font-bold" :class="isVideoActive ? 'text-orange-700' : 'text-gray-500'">
+                <div class="p-3 rounded-xl border" :class="[colors.surface, colors.border]">
+                  <div class="text-lg font-bold" :class="isVideoActive ? 'text-orange-600' : colors.textMuted">
                     {{ isVideoActive ? 'Active' : 'Inactive' }}
                   </div>
-                  <div class="text-xs" :class="isVideoActive ? 'text-orange-600' : 'text-gray-400'">Camera Status</div>
+                  <div class="text-xs" :class="isVideoActive ? 'text-orange-500' : colors.textMuted">Camera Status</div>
                 </div>
               </div>
             </div>
@@ -309,7 +311,7 @@
       </div>
 
       <!-- Right Sidebar - Dashboard -->
-      <div class="w-80 bg-white/95 backdrop-blur-sm border-l" :class="colors.border">
+      <div class="w-80 backdrop-blur-sm border-l" :class="[colors.surface, colors.border]">
       <div class="p-6 space-y-6">
         <!-- Model Configuration -->
         <div>
@@ -596,8 +598,7 @@ const targetProducts = ref([
   { key: 'macbook', name: 'MacBook', enabled: true, color: 'bg-gray-500' },
   { key: 'ipad', name: 'iPad', enabled: true, color: 'bg-purple-500' },
   { key: 'airpods', name: 'AirPods', enabled: true, color: 'bg-white-500' },
-  { key: 'logitech mouse', name: 'Logitech Mouse', enabled: true, color: 'bg-red-500' },
-  { key: 'whiteboard duster', name: 'Whiteboard Duster', enabled: true, color: 'bg-orange-500' }
+  { key: 'logitech mouse', name: 'Logitech Mouse', enabled: true, color: 'bg-red-500' }
 ])
 
 // Media stream
