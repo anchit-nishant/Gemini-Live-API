@@ -17,6 +17,7 @@ A modern, real-time AI conversation application using Google's Gemini Live API w
 - **Multiple AI Models** - Choose from different Gemini Live models
 - **Voice Selection** - Pick from 5 distinct AI voices
 - **Responsive Design** - Works beautifully on desktop and mobile
+- **Product Scanner** - Real-time product detection with discount overlays
 
 ## 🚀 Quick Start
 
@@ -104,6 +105,7 @@ npm run dev
 3. **Choose Theme** - Pick a theme that matches your style
 4. **Configure Features** - Toggle voice detection, interruptions, transcription
 5. **Connect & Chat** - Click "Connect to AI" and start talking!
+6. **Product Scanner** - Switch to scanner mode to detect products and see discount offers
 
 ## 🛠️ Tech Stack
 
@@ -134,6 +136,14 @@ npm run dev
 - **Frame Rate Control** - Adjustable: 1 FPS, 2 FPS, 5 FPS, or 10 FPS (default: 1 FPS)
 - **Format Support** - JPEG compression for efficiency (60% quality, base64 encoded)
 - **Manual Capture** - Capture individual frames on demand
+
+## 📱 Product Scanner Features
+
+- **Real-time Detection** - Live product recognition using camera feed
+- **Bounding Boxes** - Visual product identification with overlay boxes
+- **Discount Overlays** - Display special offers for detected products
+- **Mobile Optimized** - Touch-friendly scanner interface for mobile devices
+- **Product Database** - Pre-configured offers for iPhone, Fitbit, and more
 
 ## 🔧 Configuration
 
